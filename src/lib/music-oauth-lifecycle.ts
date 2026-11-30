@@ -15,17 +15,23 @@ import { requireAdminSession } from "@/lib/spotify-admin-auth";
 import { stringifySetCookie } from "cookie";
 import type { NextApiRequest, NextApiResponse } from "next";
 
-function clearPkceCookies(res: NextApiResponse, config: MusicOAuthLifecycleConfig) {
+function clearPkceCookies(res: NextApiResponse, config: MusicOAuthLifecycleConfig, isSecure: boolean) {
   res.setHeader(config.headers.setCookie, [
     stringifySetCookie({
       name: config.pkceCookie,
       value: "",
+      httpOnly: true,
+      secure: isSecure,
+      sameSite: config.cookieSameSite,
       path: config.cookiePath,
       maxAge: 0,
     }),
     stringifySetCookie({
       name: config.pkceStateCookie,
       value: "",
+      httpOnly: true,
+      secure: isSecure,
+      sameSite: config.cookieSameSite,
       path: config.cookiePath,
       maxAge: 0,
     }),
@@ -34,7 +40,8 @@ function clearPkceCookies(res: NextApiResponse, config: MusicOAuthLifecycleConfi
 
 /** Admin-only OAuth authorize redirect + PKCE cookies */
 export function createAuthHandler(config: MusicOAuthLifecycleConfig) {
-  return function handler(req: NextApiRequest, res: NextApiResponse) {
+  return async function handler(req: NextApiRequest, res: NextApiResponse) {
+    res.setHeader("Cache-Control", "no-store");
     if (req.method !== HTTP_METHODS.GET) {
       res
         .status(HTTP_STATUS.METHOD_NOT_ALLOWED)
@@ -43,7 +50,7 @@ export function createAuthHandler(config: MusicOAuthLifecycleConfig) {
     }
 
     try {
-      if (!requireAdminSession(req)) {
+      if (!(await requireAdminSession(req))) {
         res.redirect(HTTP_STATUS.FOUND, ROUTES.ADMIN);
         return;
       }
@@ -100,10 +107,9 @@ export function createAuthHandler(config: MusicOAuthLifecycleConfig) {
       res.redirect(authUrl.toString());
     } catch (error: unknown) {
       console.error(LOG_MESSAGES.OAUTH_LIFECYCLE.authError(config.serviceName), error);
-      const errorResponse = ApiUtils.handleApiError(error);
       res
         .status(HTTP_STATUS.INTERNAL_SERVER_ERROR)
-        .json(ApiUtils.createErrorResponse(errorResponse.message, HTTP_STATUS.INTERNAL_SERVER_ERROR));
+        .json(ApiUtils.createErrorResponse(ERROR_MESSAGES.GENERAL.UNKNOWN_ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR));
     }
   };
 }
@@ -111,22 +117,25 @@ export function createAuthHandler(config: MusicOAuthLifecycleConfig) {
 /** Admin-only code + PKCE exchange; never returns tokens */
 export function createExchangeCodeHandler(config: MusicOAuthLifecycleConfig) {
   return async function handler(req: NextApiRequest, res: NextApiResponse) {
+    res.setHeader("Cache-Control", "no-store");
     if (req.method !== HTTP_METHODS.POST) {
       return res
         .status(HTTP_STATUS.METHOD_NOT_ALLOWED)
         .json(ApiUtils.createErrorResponse(config.errors.methodNotAllowed, HTTP_STATUS.METHOD_NOT_ALLOWED));
     }
 
+    const isSecure = config.getRedirectUri().startsWith(NETWORK.HTTPS_PREFIX);
+
     try {
-      if (!requireAdminSession(req)) {
-        clearPkceCookies(res, config);
+      if (!(await requireAdminSession(req))) {
+        clearPkceCookies(res, config, isSecure);
         return res
           .status(HTTP_STATUS.UNAUTHORIZED)
           .json(ApiUtils.createErrorResponse(config.errors.adminRequired, HTTP_STATUS.UNAUTHORIZED));
       }
 
       const { code, state } = req.body ?? {};
-      if (!code || typeof code !== "string") {
+      if (typeof code !== "string" || !code.trim()) {
         return res
           .status(HTTP_STATUS.BAD_REQUEST)
           .json(ApiUtils.createErrorResponse(config.errors.authCodeRequired, HTTP_STATUS.BAD_REQUEST));
@@ -148,7 +157,7 @@ export function createExchangeCodeHandler(config: MusicOAuthLifecycleConfig) {
         !state ||
         state !== expectedState
       ) {
-        clearPkceCookies(res, config);
+        clearPkceCookies(res, config, isSecure);
         return res
           .status(HTTP_STATUS.BAD_REQUEST)
           .json(ApiUtils.createErrorResponse(config.errors.invalidOauthState, HTTP_STATUS.BAD_REQUEST));
@@ -185,7 +194,7 @@ export function createExchangeCodeHandler(config: MusicOAuthLifecycleConfig) {
 
       if (!tokenResponse.ok) {
         console.error(LOG_MESSAGES.OAUTH_LIFECYCLE.tokenExchangeFailed(config.serviceName), tokenResponse.status);
-        clearPkceCookies(res, config);
+        clearPkceCookies(res, config, isSecure);
         return res
           .status(HTTP_STATUS.BAD_REQUEST)
           .json(ApiUtils.createErrorResponse(config.errors.exchangeFailed, HTTP_STATUS.BAD_REQUEST));
@@ -193,7 +202,7 @@ export function createExchangeCodeHandler(config: MusicOAuthLifecycleConfig) {
 
       const tokenData = await tokenResponse.json();
       if (!tokenData.access_token) {
-        clearPkceCookies(res, config);
+        clearPkceCookies(res, config, isSecure);
         return res
           .status(HTTP_STATUS.BAD_REQUEST)
           .json(ApiUtils.createErrorResponse(config.errors.invalidTokenResponse, HTTP_STATUS.BAD_REQUEST));
@@ -206,7 +215,7 @@ export function createExchangeCodeHandler(config: MusicOAuthLifecycleConfig) {
       }
 
       if (!refreshToken) {
-        clearPkceCookies(res, config);
+        clearPkceCookies(res, config, isSecure);
         return res
           .status(HTTP_STATUS.BAD_REQUEST)
           .json(ApiUtils.createErrorResponse(config.errors.invalidTokenResponse, HTTP_STATUS.BAD_REQUEST));
@@ -226,6 +235,8 @@ export function createExchangeCodeHandler(config: MusicOAuthLifecycleConfig) {
         saveResult = await config.saveToken(tokenPayload);
       }
 
+      clearPkceCookies(res, config, isSecure);
+
       if (!saveResult.success) {
         return res
           .status(HTTP_STATUS.INTERNAL_SERVER_ERROR)
@@ -237,16 +248,14 @@ export function createExchangeCodeHandler(config: MusicOAuthLifecycleConfig) {
           );
       }
 
-      clearPkceCookies(res, config);
       return res
         .status(HTTP_STATUS.OK)
         .json(ApiUtils.createSuccessResponse({ isConnected: true }, config.success.connected));
     } catch (error: unknown) {
       console.error(LOG_MESSAGES.OAUTH_LIFECYCLE.tokenExchangeError(config.serviceName), error);
-      const errorResponse = ApiUtils.handleApiError(error);
       return res
         .status(HTTP_STATUS.INTERNAL_SERVER_ERROR)
-        .json(ApiUtils.createErrorResponse(errorResponse.message, HTTP_STATUS.INTERNAL_SERVER_ERROR));
+        .json(ApiUtils.createErrorResponse(config.errors.exchangeFailed, HTTP_STATUS.INTERNAL_SERVER_ERROR));
     }
   };
 }
@@ -254,6 +263,7 @@ export function createExchangeCodeHandler(config: MusicOAuthLifecycleConfig) {
 /** Public connection status only — never returns secrets */
 export function createGetTokenHandler(config: MusicOAuthLifecycleConfig) {
   return async function handler(req: NextApiRequest, res: NextApiResponse) {
+    res.setHeader("Cache-Control", "no-store");
     if (req.method !== HTTP_METHODS.GET) {
       return res
         .status(HTTP_STATUS.METHOD_NOT_ALLOWED)
@@ -277,10 +287,9 @@ export function createGetTokenHandler(config: MusicOAuthLifecycleConfig) {
           .status(HTTP_STATUS.SERVICE_UNAVAILABLE)
           .json(ApiUtils.createErrorResponse(ERROR_MESSAGES.DATABASE.FETCH_FAILED, HTTP_STATUS.SERVICE_UNAVAILABLE));
       }
-      const errorResponse = ApiUtils.handleApiError(error);
       return res
         .status(HTTP_STATUS.INTERNAL_SERVER_ERROR)
-        .json(ApiUtils.createErrorResponse(errorResponse.message, HTTP_STATUS.INTERNAL_SERVER_ERROR));
+        .json(ApiUtils.createErrorResponse(ERROR_MESSAGES.DATABASE.FETCH_FAILED, HTTP_STATUS.INTERNAL_SERVER_ERROR));
     }
   };
 }
@@ -288,6 +297,7 @@ export function createGetTokenHandler(config: MusicOAuthLifecycleConfig) {
 /** Admin-only refresh from stored refresh_token */
 export function createRefreshTokenHandler(config: MusicOAuthLifecycleConfig) {
   return async function handler(req: NextApiRequest, res: NextApiResponse) {
+    res.setHeader("Cache-Control", "no-store");
     if (req.method !== HTTP_METHODS.POST) {
       return res
         .status(HTTP_STATUS.METHOD_NOT_ALLOWED)
@@ -295,7 +305,7 @@ export function createRefreshTokenHandler(config: MusicOAuthLifecycleConfig) {
     }
 
     try {
-      if (!requireAdminSession(req)) {
+      if (!(await requireAdminSession(req))) {
         return res
           .status(HTTP_STATUS.UNAUTHORIZED)
           .json(ApiUtils.createErrorResponse(config.errors.adminRequiredShort, HTTP_STATUS.UNAUTHORIZED));
@@ -327,10 +337,9 @@ export function createRefreshTokenHandler(config: MusicOAuthLifecycleConfig) {
         .json(ApiUtils.createSuccessResponse({ refreshed: true }, config.success.refreshed));
     } catch (error: unknown) {
       console.error(LOG_MESSAGES.OAUTH_LIFECYCLE.refreshError(config.serviceName), error);
-      const errorResponse = ApiUtils.handleApiError(error);
       return res
         .status(HTTP_STATUS.INTERNAL_SERVER_ERROR)
-        .json(ApiUtils.createErrorResponse(errorResponse.message, HTTP_STATUS.INTERNAL_SERVER_ERROR));
+        .json(ApiUtils.createErrorResponse(config.errors.refreshFailed, HTTP_STATUS.INTERNAL_SERVER_ERROR));
     }
   };
 }
@@ -338,6 +347,7 @@ export function createRefreshTokenHandler(config: MusicOAuthLifecycleConfig) {
 /** Admin-only disconnect (DELETE) */
 export function createDisconnectHandler(config: MusicOAuthLifecycleConfig) {
   return async function handler(req: NextApiRequest, res: NextApiResponse) {
+    res.setHeader("Cache-Control", "no-store");
     if (req.method === HTTP_METHODS.POST && config.rejectPostDisconnectMessage) {
       return res
         .status(HTTP_STATUS.METHOD_NOT_ALLOWED)
@@ -351,7 +361,7 @@ export function createDisconnectHandler(config: MusicOAuthLifecycleConfig) {
     }
 
     try {
-      if (!requireAdminSession(req)) {
+      if (!(await requireAdminSession(req))) {
         return res
           .status(HTTP_STATUS.UNAUTHORIZED)
           .json(ApiUtils.createErrorResponse(config.errors.adminRequiredShort, HTTP_STATUS.UNAUTHORIZED));
@@ -374,10 +384,9 @@ export function createDisconnectHandler(config: MusicOAuthLifecycleConfig) {
         .json(ApiUtils.createSuccessResponse({ isConnected: false }, config.success.disconnected));
     } catch (error: unknown) {
       console.error(LOG_MESSAGES.OAUTH_LIFECYCLE.disconnectError(config.serviceName), error);
-      const apiError = ApiUtils.handleApiError(error);
       return res
         .status(HTTP_STATUS.INTERNAL_SERVER_ERROR)
-        .json(ApiUtils.createErrorResponse(apiError.message, HTTP_STATUS.INTERNAL_SERVER_ERROR));
+        .json(ApiUtils.createErrorResponse(config.errors.disconnectFailed, HTTP_STATUS.INTERNAL_SERVER_ERROR));
     }
   };
 }

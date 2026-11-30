@@ -67,7 +67,6 @@ function AdminShellContent() {
       }
       setActiveTab(value);
       const next = `${ROUTES.ADMIN}?${ADMIN_TAB_QUERY}=${value}`;
-      window.history.pushState(null, "", next);
       router.replace(next);
     },
     [activeTab, router],
@@ -86,7 +85,7 @@ function AdminShellContent() {
   }, []);
 
   return (
-    <Column maxWidth="m" fillWidth gap="l" paddingY="32" paddingX="l">
+    <Column maxWidth="m" gap="l" paddingY="32" paddingX="l">
       <Row fillWidth horizontal="between" vertical="center" wrap gap="m">
         <Column gap="4">
           <Heading variant="display-strong-s">{ADMIN_UI.TITLE}</Heading>
@@ -112,6 +111,7 @@ function AdminShellContent() {
 
       <SegmentedControl
         fillWidth
+        aria-label="Music service configuration"
         value={activeTab}
         buttons={ADMIN_SERVICES.map((service) => ({
           value: service.id,
@@ -135,7 +135,7 @@ export function AdminShell() {
   return (
     <Suspense
       fallback={
-        <Column fillWidth horizontal="center" vertical="center" style={{ position: "fixed", inset: 0, zIndex: 10 }}>
+        <Column fillWidth center paddingY="64">
           <Spinner />
         </Column>
       }

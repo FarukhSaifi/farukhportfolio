@@ -48,13 +48,16 @@ export function LazyMedia({
   }, [priority, rootMargin]);
 
   useEffect(() => {
-    if (!inView || !src) return;
+    if ((!inView && !priority) || !src) return;
 
-    const img = new Image();
-    img.onload = () => setMediaReady(true);
-    img.onerror = () => setMediaReady(true);
-    img.src = src;
-  }, [inView, src]);
+    const container = containerRef.current;
+    if (!container) return;
+
+    const img = container.querySelector("img");
+    if (img?.complete) {
+      setMediaReady(true);
+    }
+  }, [inView, priority, src]);
 
   const showSkeleton = !inView || !mediaReady;
   const loadMedia = inView || priority;
@@ -75,14 +78,17 @@ export function LazyMedia({
       {loadMedia && (
         <div className={classNames(styles.mediaWrap, mediaReady && styles.mediaWrapVisible)}>
           <Media
-            priority={priority && mediaReady}
+            priority={priority}
             sizes={sizes}
-            border="neutral-alpha-weak"
+            border
             cursor="interactive"
             radius="l"
             src={src}
             alt={alt}
             aspectRatio={aspectRatio}
+            onLoad={() => setMediaReady(true)}
+            onLoadedData={() => setMediaReady(true)}
+            onError={() => setMediaReady(true)}
           />
         </div>
       )}

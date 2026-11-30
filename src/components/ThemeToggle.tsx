@@ -1,28 +1,22 @@
 "use client";
 
-import { ToggleButton, useTheme } from "@once-ui-system/core";
+import { IconButton, useTheme } from "@once-ui-system/core";
 import React, { useEffect, useState } from "react";
 
 export const ThemeToggle: React.FC = () => {
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
-  const [currentTheme, setCurrentTheme] = useState("light");
 
   useEffect(() => {
     setMounted(true);
-    setCurrentTheme(document.documentElement.getAttribute("data-theme") || "light");
   }, []);
 
-  useEffect(() => {
-    if (!mounted) return;
-    setCurrentTheme(document.documentElement.getAttribute("data-theme") || "light");
-  }, [theme, mounted]);
-
-  // Avoid SSR/CSR icon mismatch: theme is resolved from DOM/localStorage only after mount.
   if (!mounted) {
     return (
-      <ToggleButton
-        prefixIcon="dark"
+      <IconButton
+        icon="dark"
+        variant="ghost"
+        size="m"
         aria-label="Switch color theme"
         aria-hidden
         tabIndex={-1}
@@ -31,12 +25,15 @@ export const ThemeToggle: React.FC = () => {
     );
   }
 
-  const icon = currentTheme === "dark" ? "light" : "dark";
-  const nextTheme = currentTheme === "light" ? "dark" : "light";
+  const activeTheme = resolvedTheme === "dark" ? "dark" : "light";
+  const icon = activeTheme === "dark" ? "light" : "dark";
+  const nextTheme = activeTheme === "light" ? "dark" : "light";
 
   return (
-    <ToggleButton
-      prefixIcon={icon}
+    <IconButton
+      icon={icon}
+      variant="ghost"
+      size="m"
       onClick={() => setTheme(nextTheme)}
       aria-label={`Switch to ${nextTheme} mode`}
     />

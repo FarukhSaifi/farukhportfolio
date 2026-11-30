@@ -7,6 +7,8 @@ function clearLoginTokenCache(): void {
   cachedLoginToken = null;
 }
 
+const SYNCAPP_FETCH_TIMEOUT_MS = 8000;
+
 /**
  * Returns a SyncApp bearer token for server-side API calls.
  *
@@ -31,7 +33,8 @@ async function getSyncAppAccessToken(): Promise<string | null> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
-      next: { revalidate: SYNCAPP_CONFIG.FETCH_REVALIDATE_SECONDS },
+      cache: "no-store",
+      signal: AbortSignal.timeout(SYNCAPP_FETCH_TIMEOUT_MS),
     });
 
     if (!res.ok) {
@@ -64,9 +67,12 @@ export async function syncAppFetch(path: string, init: RequestInit = {}): Promis
     headers.set("Authorization", `Bearer ${token}`);
   }
 
+  const signal = init.signal ?? AbortSignal.timeout(SYNCAPP_FETCH_TIMEOUT_MS);
+
   let response = await fetch(url, {
     ...init,
     headers,
+    signal,
     next: init.next ?? { revalidate: SYNCAPP_CONFIG.FETCH_REVALIDATE_SECONDS },
   });
 
@@ -78,6 +84,7 @@ export async function syncAppFetch(path: string, init: RequestInit = {}): Promis
       response = await fetch(url, {
         ...init,
         headers,
+        signal: init.signal ?? AbortSignal.timeout(SYNCAPP_FETCH_TIMEOUT_MS),
         next: init.next ?? { revalidate: SYNCAPP_CONFIG.FETCH_REVALIDATE_SECONDS },
       });
     }

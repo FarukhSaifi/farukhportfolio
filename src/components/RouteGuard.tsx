@@ -2,18 +2,27 @@
 
 import NotFound from "@/app/not-found";
 import { API_ENDPOINTS, isAuthRequiredPath, ROUTE_GUARD_UI, ROUTES } from "@/lib/constants";
-import { routes } from "@/resources";
-import { Button, Column, Flex, Heading, PasswordInput, Spinner } from "@once-ui-system/core";
+import { protectedRoutes, routes } from "@/resources";
+import { Button, Column, Heading, PasswordInput, Spinner } from "@once-ui-system/core";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 
 interface RouteGuardProps {
   children: React.ReactNode;
 }
 
+function normalizePath(pathname: string): string {
+  return pathname !== "/" && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+}
+
 function isRouteEnabled(pathname: string): boolean {
-  if (pathname in routes) {
-    return routes[pathname as keyof typeof routes];
+  const normalized = normalizePath(pathname);
+  if (normalized === "/index") {
+    return Boolean(routes[ROUTES.HOME]);
+  }
+
+  if (normalized in routes) {
+    return routes[normalized as keyof typeof routes];
   }
 
   const dynamicRoutes = [
@@ -26,12 +35,17 @@ function isRouteEnabled(pathname: string): boolean {
   ] as const;
 
   for (const route of dynamicRoutes) {
-    if (pathname.startsWith(route) && routes[route]) {
+    if ((normalized === route || normalized.startsWith(`${route}/`)) && routes[route]) {
       return true;
     }
   }
 
   return false;
+}
+
+function requiresRouteAuth(pathname: string): boolean {
+  const normalized = normalizePath(pathname);
+  return isAuthRequiredPath(normalized) || Boolean(protectedRoutes[normalized as keyof typeof protectedRoutes]);
 }
 
 async function fetchAuthStatus(signal: AbortSignal): Promise<boolean> {
@@ -50,19 +64,32 @@ const RouteGuard: React.FC<RouteGuardProps> = ({ children }) => {
   const pathname = pathnameReady ? rawPathname! : ROUTES.HOME;
 
   const routeEnabled = useMemo(() => isRouteEnabled(pathname), [pathname]);
-  // Auth for admin + music OAuth pages only. Never require auth while pathname is unknown.
-  const isPasswordRequired = pathnameReady && isAuthRequiredPath(pathname);
+  const isPasswordRequired = pathnameReady && requiresRouteAuth(pathname);
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | undefined>(undefined);
-  const [authChecking, setAuthChecking] = useState(false);
+  // Initialize from isPasswordRequired so protected routes start on the spinner, not the form.
+  const [authChecking, setAuthChecking] = useState(isPasswordRequired);
+  const [submitting, setSubmitting] = useState(false);
+  const [prevPasswordRequired, setPrevPasswordRequired] = useState(isPasswordRequired);
 
-  useEffect(() => {
-    if (!isPasswordRequired) {
+  // Sync when entering a protected route (avoids password-form flash before the effect runs).
+  if (isPasswordRequired !== prevPasswordRequired) {
+    setPrevPasswordRequired(isPasswordRequired);
+    if (isPasswordRequired) {
+      setAuthChecking(true);
+      setIsAuthenticated(false);
+      setError(undefined);
+    } else {
       setAuthChecking(false);
       setIsAuthenticated(false);
       setError(undefined);
+    }
+  }
+
+  useEffect(() => {
+    if (!isPasswordRequired) {
       return;
     }
 
@@ -90,18 +117,27 @@ const RouteGuard: React.FC<RouteGuardProps> = ({ children }) => {
     };
   }, [isPasswordRequired]);
 
-  const handlePasswordSubmit = async () => {
-    const response = await fetch(API_ENDPOINTS.AUTH.AUTHENTICATE, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password }),
-    });
+  const handlePasswordSubmit = async (event?: FormEvent<HTMLFormElement>) => {
+    event?.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      const response = await fetch(API_ENDPOINTS.AUTH.AUTHENTICATE, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
 
-    if (response.ok) {
-      setIsAuthenticated(true);
-      setError(undefined);
-    } else {
+      if (response.ok) {
+        setIsAuthenticated(true);
+        setError(undefined);
+      } else {
+        setError(ROUTE_GUARD_UI.INCORRECT_PASSWORD);
+      }
+    } catch {
       setError(ROUTE_GUARD_UI.INCORRECT_PASSWORD);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -117,9 +153,9 @@ const RouteGuard: React.FC<RouteGuardProps> = ({ children }) => {
 
   if (authChecking) {
     return (
-      <Flex fillWidth paddingY="128" horizontal="center">
+      <Column fillWidth paddingY="128" horizontal="center">
         <Spinner />
-      </Flex>
+      </Column>
     );
   }
 
@@ -129,16 +165,21 @@ const RouteGuard: React.FC<RouteGuardProps> = ({ children }) => {
         <Heading align="center" wrap="balance">
           {ROUTE_GUARD_UI.PASSWORD_PROTECTED}
         </Heading>
-        <Column fillWidth gap="8" horizontal="center">
-          <PasswordInput
-            id="password"
-            label={ROUTE_GUARD_UI.PASSWORD_LABEL}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            errorMessage={error}
-          />
-          <Button onClick={handlePasswordSubmit}>{ROUTE_GUARD_UI.SUBMIT}</Button>
-        </Column>
+        <form onSubmit={handlePasswordSubmit} style={{ width: "100%" }}>
+          <Column fillWidth gap="8" horizontal="center">
+            <PasswordInput
+              id="password"
+              label={ROUTE_GUARD_UI.PASSWORD_LABEL}
+              value={password}
+              disabled={submitting}
+              onChange={(e) => setPassword(e.target.value)}
+              errorMessage={error}
+            />
+            <Button type="submit" loading={submitting}>
+              {ROUTE_GUARD_UI.SUBMIT}
+            </Button>
+          </Column>
+        </form>
       </Column>
     );
   }

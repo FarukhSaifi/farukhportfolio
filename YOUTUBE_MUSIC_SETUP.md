@@ -19,6 +19,7 @@ Also required for token storage (already used by Spotify):
 Admin Connect is behind password protection:
 
 - `ADMIN_EMAIL` / `ADMIN_PASSWORD`
+- `AUTH_SECRET` (recommended for signing admin session JWTs)
 
 ### Default redirect URIs (must match Google Cloud exactly)
 

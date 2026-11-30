@@ -34,7 +34,23 @@ type CustomLinkProps = React.AnchorHTMLAttributes<HTMLAnchorElement> & {
   children: ReactNode;
 };
 
+function isSafeHref(href: string): boolean {
+  const trimmed = href.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith("/") || trimmed.startsWith("#")) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" || parsed.protocol === "mailto:";
+  } catch {
+    return false;
+  }
+}
+
 function CustomLink({ href, children, ...props }: CustomLinkProps) {
+  if (!href || !isSafeHref(href)) {
+    return <span>{children}</span>;
+  }
+
   if (href.startsWith("/")) {
     return (
       <SmartLink href={href} {...props}>
@@ -87,33 +103,56 @@ function slugify(str: string): string {
   }).replace(/\-\-+/g, "-"); // Replace multiple - with single -
 }
 
-function createHeading(as: "h1" | "h2" | "h3" | "h4" | "h5" | "h6") {
-  const CustomHeading = ({ children, ...props }: Omit<React.ComponentProps<typeof HeadingLink>, "as" | "id">) => {
-    // Safely convert children to string for slugify
-    const childrenString =
-      typeof children === "string"
-        ? children
-        : Array.isArray(children)
-          ? children.map((child) => (typeof child === "string" ? child : String(child))).join("")
-          : children != null
-            ? String(children)
-            : "";
-    const slug = slugify(childrenString);
-    return (
-      <HeadingLink marginTop="24" marginBottom="12" as={as} id={slug} {...props}>
-        {children}
-      </HeadingLink>
-    );
-  };
+function CustomHeading({ as, children, ...props }: Omit<React.ComponentProps<typeof HeadingLink>, "id">) {
+  // Never emit a second <h1> inside article bodies; page header owns the sole <h1>
+  const resolvedAs = as === "h1" ? "h2" : as;
+  const childrenString =
+    typeof children === "string"
+      ? children
+      : Array.isArray(children)
+        ? children.map((child) => (typeof child === "string" ? child : String(child))).join("")
+        : children != null
+          ? String(children)
+          : "";
+  const slug = slugify(childrenString);
+  return (
+    <HeadingLink marginTop="24" marginBottom="12" as={resolvedAs} id={slug} {...props}>
+      {children}
+    </HeadingLink>
+  );
+}
 
-  CustomHeading.displayName = `${as}`;
-
-  return CustomHeading;
+function MdxHeading1(props: Omit<React.ComponentProps<typeof HeadingLink>, "as" | "id">) {
+  return <CustomHeading as="h2" {...props} />;
+}
+function MdxHeading2(props: Omit<React.ComponentProps<typeof HeadingLink>, "as" | "id">) {
+  return <CustomHeading as="h2" {...props} />;
+}
+function MdxHeading3(props: Omit<React.ComponentProps<typeof HeadingLink>, "as" | "id">) {
+  return <CustomHeading as="h3" {...props} />;
+}
+function MdxHeading4(props: Omit<React.ComponentProps<typeof HeadingLink>, "as" | "id">) {
+  return <CustomHeading as="h4" {...props} />;
+}
+function MdxHeading5(props: Omit<React.ComponentProps<typeof HeadingLink>, "as" | "id">) {
+  return <CustomHeading as="h5" {...props} />;
+}
+function MdxHeading6(props: Omit<React.ComponentProps<typeof HeadingLink>, "as" | "id">) {
+  return <CustomHeading as="h6" {...props} />;
 }
 
 function createParagraph({ children }: TextProps) {
+  const childList = React.Children.toArray(children);
+  const containsMedia = childList.some(
+    (child) => React.isValidElement(child) && (child.type === createImage || child.type === Media),
+  );
+  if (containsMedia) {
+    return <>{children}</>;
+  }
+
   return (
     <Text
+      as="p"
       style={{ lineHeight: "175%" }}
       variant="body-default-m"
       onBackground="neutral-medium"
@@ -130,14 +169,11 @@ function createInlineCode({ children }: { children: ReactNode }) {
 }
 
 function createCodeBlock(props: any) {
-  // For pre tags that contain code blocks
-  if (props.children && props.children.props && props.children.props.className) {
+  if (props.children && props.children.props) {
     const { className, children } = props.children.props;
-
-    // Extract language from className (format: language-xxx)
-    // Ensure className is a string before calling replace
     const classNameStr = typeof className === "string" ? className : String(className || "");
-    const language = classNameStr.replace("language-", "");
+    const langMatch = /\blanguage-([^\s]+)/.exec(classNameStr);
+    const language = langMatch?.[1] || "text";
     const code = typeof children === "string" ? children : String(children ?? "");
 
     if (isMermaidLanguage(language)) {
@@ -152,7 +188,7 @@ function createCodeBlock(props: any) {
         marginBottom="16"
         codes={[
           {
-            code: children,
+            code,
             language,
             label,
           },
@@ -162,12 +198,15 @@ function createCodeBlock(props: any) {
     );
   }
 
-  // Fallback for other pre tags or empty code blocks
   return <pre {...props} />;
 }
 
-function createList(as: "ul" | "ol") {
-  return ({ children }: { children: ReactNode }) => <List as={as}>{children}</List>;
+function OrderedList({ children }: { children: ReactNode }) {
+  return <List as="ol">{children}</List>;
+}
+
+function UnorderedList({ children }: { children: ReactNode }) {
+  return <List as="ul">{children}</List>;
 }
 
 function createListItem({ children }: { children: ReactNode }) {
@@ -188,18 +227,18 @@ function createHR() {
 
 const components = {
   p: createParagraph as any,
-  h1: createHeading("h1") as any,
-  h2: createHeading("h2") as any,
-  h3: createHeading("h3") as any,
-  h4: createHeading("h4") as any,
-  h5: createHeading("h5") as any,
-  h6: createHeading("h6") as any,
+  h1: MdxHeading1 as any,
+  h2: MdxHeading2 as any,
+  h3: MdxHeading3 as any,
+  h4: MdxHeading4 as any,
+  h5: MdxHeading5 as any,
+  h6: MdxHeading6 as any,
   img: createImage as any,
   a: CustomLink as any,
   code: createInlineCode as any,
   pre: createCodeBlock as any,
-  ol: createList("ol") as any,
-  ul: createList("ul") as any,
+  ol: OrderedList as any,
+  ul: UnorderedList as any,
   li: createListItem as any,
   hr: createHR as any,
   Heading,
@@ -226,6 +265,6 @@ type CustomMDXProps = MDXRemoteProps & {
 
 export function CustomMDX(props: CustomMDXProps) {
   return (
-    <MDXRemote options={{ blockJS: false }} {...props} components={{ ...components, ...(props.components || {}) }} />
+    <MDXRemote options={{ blockJS: true }} {...props} components={{ ...components, ...(props.components || {}) }} />
   );
 }

@@ -52,18 +52,22 @@ export async function getPriorityPublicNowPlayingPayload(): Promise<PublicNowPla
   const lastPlayedFreshnessMs = DATABASE_CONFIG.LAST_PLAYED_FRESHNESS_MS;
   const nowMs = Date.now();
 
-  const live = await getCurrentlyPlaying();
-  if (live.ok && live.payload.isPlaying && live.payload.track) {
-    await databaseService.saveMusicLastPlayed(DATABASE_CONFIG.MUSIC_SERVICES.SPOTIFY, live.payload.track);
-    const timestamp = new Date().toISOString();
-    return {
-      isPlaying: true,
-      isLastPlayed: false,
-      track: live.payload.track,
-      timestamp,
-      playedAt: timestamp,
-      source: DATABASE_CONFIG.MUSIC_SERVICES.SPOTIFY,
-    };
+  try {
+    const live = await getCurrentlyPlaying();
+    if (live.ok && live.payload.isPlaying && live.payload.track) {
+      await databaseService.saveMusicLastPlayed(DATABASE_CONFIG.MUSIC_SERVICES.SPOTIFY, live.payload.track);
+      const timestamp = new Date().toISOString();
+      return {
+        isPlaying: true,
+        isLastPlayed: false,
+        track: live.payload.track,
+        timestamp,
+        playedAt: timestamp,
+        source: DATABASE_CONFIG.MUSIC_SERVICES.SPOTIFY,
+      };
+    }
+  } catch (error) {
+    console.warn("Priority now-playing live check failed; falling back to last-played:", error);
   }
 
   const newest = await databaseService.getNewestMusicLastPlayed({

@@ -251,7 +251,10 @@ function resolveLegacyFlatService(doc: CredentialsCollectionDoc): MusicServiceId
   return DATABASE_CONFIG.MUSIC_SERVICES.SPOTIFY;
 }
 
-async function migrateSpotifyFromSyncAppCredentials(): Promise<MusicServiceToken | null> {
+async function migrateSpotifyFromSyncAppCredentials(): Promise<{
+  token: MusicServiceToken;
+  markMigrated: () => Promise<void>;
+} | null> {
   try {
     const legacy = await getLegacyCredentialsCollection();
     const legacyToken = await legacy.findOne({
@@ -275,26 +278,33 @@ async function migrateSpotifyFromSyncAppCredentials(): Promise<MusicServiceToken
       return null;
     }
 
-    console.log(LOG_MESSAGES.DATABASE.MIGRATE_SPOTIFY_START);
-    await legacy.findOneAndUpdate(
-      { _id: legacyToken._id },
-      {
-        $set: {
-          is_active: false,
-          last_updated: new Date(),
-          migrated_to: DATABASE_CONFIG.COLLECTIONS.SERVICE_CREDENTIALS,
-        },
+    return {
+      token,
+      markMigrated: async () => {
+        console.log(LOG_MESSAGES.DATABASE.MIGRATE_SPOTIFY_START);
+        await legacy.findOneAndUpdate(
+          { _id: legacyToken._id },
+          {
+            $set: {
+              is_active: false,
+              last_updated: new Date(),
+              migrated_to: DATABASE_CONFIG.COLLECTIONS.SERVICE_CREDENTIALS,
+            },
+          },
+        );
+        console.log(LOG_MESSAGES.DATABASE.MIGRATE_SPOTIFY_DONE);
       },
-    );
-    console.log(LOG_MESSAGES.DATABASE.MIGRATE_SPOTIFY_DONE);
-    return token;
+    };
   } catch (error) {
     console.error(LOG_MESSAGES.DATABASE.MIGRATE_SPOTIFY_ERROR, error);
     return null;
   }
 }
 
-async function migrateYoutubeFromLegacyCollection(): Promise<MusicServiceToken | null> {
+async function migrateYoutubeFromLegacyCollection(): Promise<{
+  token: MusicServiceToken;
+  markMigrated: () => Promise<void>;
+} | null> {
   try {
     const db = await getDb();
     const legacy = db.collection(DATABASE_CONFIG.COLLECTIONS.YOUTUBE_MUSIC_CREDENTIALS_LEGACY);
@@ -319,19 +329,23 @@ async function migrateYoutubeFromLegacyCollection(): Promise<MusicServiceToken |
       return null;
     }
 
-    console.log(LOG_MESSAGES.DATABASE.MIGRATE_YOUTUBE_START);
-    await legacy.findOneAndUpdate(
-      { _id: legacyToken._id },
-      {
-        $set: {
-          is_active: false,
-          last_updated: new Date(),
-          migrated_to: DATABASE_CONFIG.COLLECTIONS.SERVICE_CREDENTIALS,
-        },
+    return {
+      token,
+      markMigrated: async () => {
+        console.log(LOG_MESSAGES.DATABASE.MIGRATE_YOUTUBE_START);
+        await legacy.findOneAndUpdate(
+          { _id: legacyToken._id },
+          {
+            $set: {
+              is_active: false,
+              last_updated: new Date(),
+              migrated_to: DATABASE_CONFIG.COLLECTIONS.SERVICE_CREDENTIALS,
+            },
+          },
+        );
+        console.log(LOG_MESSAGES.DATABASE.MIGRATE_YOUTUBE_DONE);
       },
-    );
-    console.log(LOG_MESSAGES.DATABASE.MIGRATE_YOUTUBE_DONE);
-    return token;
+    };
   } catch (error) {
     console.error(LOG_MESSAGES.DATABASE.MIGRATE_YOUTUBE_ERROR, error);
     return null;
@@ -405,17 +419,21 @@ async function ensureUnifiedCredentials(): Promise<(UnifiedMusicCredentials & { 
     }
   }
 
+  let spotifyMigration: (() => Promise<void>) | undefined;
   if (!merged.spotify) {
     const fromSyncApp = await migrateSpotifyFromSyncAppCredentials();
     if (fromSyncApp) {
-      merged.spotify = fromSyncApp;
+      merged.spotify = fromSyncApp.token;
+      spotifyMigration = fromSyncApp.markMigrated;
     }
   }
 
+  let youtubeMigration: (() => Promise<void>) | undefined;
   if (!merged.youtube_music) {
     const fromYtmLegacy = await migrateYoutubeFromLegacyCollection();
     if (fromYtmLegacy) {
-      merged.youtube_music = fromYtmLegacy;
+      merged.youtube_music = fromYtmLegacy.token;
+      youtubeMigration = fromYtmLegacy.markMigrated;
     }
   }
 
@@ -425,6 +443,8 @@ async function ensureUnifiedCredentials(): Promise<(UnifiedMusicCredentials & { 
   }
 
   const insert = await collection.insertOne(merged);
+  if (spotifyMigration) await spotifyMigration();
+  if (youtubeMigration) await youtubeMigration();
   const flatIds = flats.map((f) => f._id).filter((id): id is ObjectId => Boolean(id));
   if (flatIds.length > 0) {
     await collection.deleteMany({ _id: { $in: flatIds } });
@@ -465,7 +485,7 @@ async function saveServiceToken(
       [service]: nested,
       last_updated,
     };
-    await collection.insertOne(doc);
+    await collection.findOneAndUpdate({ user_id: DATABASE_CONFIG.USER_IDS.PUBLIC }, { $set: doc }, { upsert: true });
     // Drop any leftover flat docs for this user
     await collection.deleteMany({
       user_id: DATABASE_CONFIG.USER_IDS.PUBLIC,
@@ -498,7 +518,7 @@ async function getNestedServiceToken(service: MusicServiceId): Promise<MusicServ
 
 async function updateActiveAccessToken(
   service: MusicServiceId,
-  update: { access_token: string; expires_in: number; token_type: string },
+  update: { access_token: string; expires_in: number; token_type: string; refresh_token?: string },
   options: { defaultTokenType: string; noActiveError: string; logError: string },
 ): Promise<ApiResponse> {
   try {
@@ -509,17 +529,20 @@ async function updateActiveAccessToken(
     }
 
     const last_updated = new Date();
+    const $set: Record<string, unknown> = {
+      [`${service}.access_token`]: update.access_token,
+      [`${service}.expires_in`]: update.expires_in,
+      [`${service}.token_type`]: update.token_type || options.defaultTokenType,
+      [`${service}.last_updated`]: last_updated,
+      last_updated,
+    };
+    if (update.refresh_token) {
+      $set[`${service}.refresh_token`] = update.refresh_token;
+    }
+
     const result = await collection.findOneAndUpdate(
       { _id: unified._id, [`${service}.is_active`]: true },
-      {
-        $set: {
-          [`${service}.access_token`]: update.access_token,
-          [`${service}.expires_in`]: update.expires_in,
-          [`${service}.token_type`]: update.token_type || options.defaultTokenType,
-          [`${service}.last_updated`]: last_updated,
-          last_updated,
-        },
-      },
+      { $set },
       { returnDocument: "after" },
     );
 
@@ -610,9 +633,10 @@ async function saveSpotifyToken(credential: Omit<SpotifyCredential, "last_update
 /** Public-safe connection check — never returns token values. */
 async function isSpotifyConnected(): Promise<boolean> {
   try {
-    const token = await getNestedServiceToken(DATABASE_CONFIG.MUSIC_SERVICES.SPOTIFY);
-    if (token?.refresh_token) {
-      return true;
+    const unified = await ensureUnifiedCredentials();
+    const spotifyEntry = unified?.spotify;
+    if (spotifyEntry) {
+      return spotifyEntry.is_active !== false && Boolean(spotifyEntry.refresh_token);
     }
 
     const legacy = await getLegacyCredentialsCollection();
@@ -638,6 +662,16 @@ async function isSpotifyConnected(): Promise<boolean> {
 /** Get Spotify token from database with automatic refresh. */
 async function getSpotifyToken(): Promise<ApiResponse<SpotifyCredential>> {
   try {
+    const unified = await ensureUnifiedCredentials();
+    const spotifyEntry = unified?.spotify;
+    if (spotifyEntry?.is_active === false) {
+      // Respect explicit admin disconnect even when SPOTIFY_REFRESH_TOKEN env fallback exists
+      return {
+        success: false,
+        error: ERROR_MESSAGES.SPOTIFY.NO_ACTIVE_TOKEN,
+      };
+    }
+
     let token = await getNestedServiceToken(DATABASE_CONFIG.MUSIC_SERVICES.SPOTIFY);
 
     if (!token) {
@@ -665,6 +699,7 @@ async function getSpotifyToken(): Promise<ApiResponse<SpotifyCredential>> {
             access_token: refreshResult.access_token,
             expires_in: refreshResult.expires_in,
             token_type: refreshResult.token_type,
+            refresh_token: refreshResult.refresh_token,
           },
           {
             defaultTokenType: SPOTIFY_CONFIG.DEFAULT_TOKEN_TYPE,
@@ -676,6 +711,17 @@ async function getSpotifyToken(): Promise<ApiResponse<SpotifyCredential>> {
           console.log(LOG_MESSAGES.DATABASE.TOKEN_REFRESHED);
           return { success: true, data: updateResult.data as SpotifyCredential };
         }
+        return {
+          success: true,
+          data: toFlatCredential(DATABASE_CONFIG.MUSIC_SERVICES.SPOTIFY, {
+            ...token,
+            access_token: refreshResult.access_token,
+            expires_in: refreshResult.expires_in,
+            token_type: refreshResult.token_type,
+            refresh_token: refreshResult.refresh_token || token.refresh_token,
+            last_updated: new Date(),
+          }),
+        };
       } else if (SpotifyUtils.isTokenExpired(tokenExpiry)) {
         console.error(LOG_MESSAGES.DATABASE.TOKEN_EXPIRED_REFRESH_FAILED);
         return {
@@ -768,9 +814,10 @@ async function getYoutubeMusicToken(): Promise<ApiResponse<YoutubeMusicCredentia
       if (migrated) {
         const saved = await saveServiceToken(DATABASE_CONFIG.MUSIC_SERVICES.YOUTUBE_MUSIC, {
           user_id: DATABASE_CONFIG.USER_IDS.PUBLIC,
-          ...migrated,
+          ...migrated.token,
         });
         if (saved.success && saved.data) {
+          await migrated.markMigrated();
           return { success: true, data: saved.data };
         }
       }
@@ -790,13 +837,16 @@ async function isYoutubeMusicConnected(): Promise<boolean> {
       return true;
     }
     const migrated = await migrateYoutubeFromLegacyCollection();
-    if (!migrated?.refresh_token) {
+    if (!migrated?.token.refresh_token) {
       return false;
     }
     const saved = await saveServiceToken(DATABASE_CONFIG.MUSIC_SERVICES.YOUTUBE_MUSIC, {
       user_id: DATABASE_CONFIG.USER_IDS.PUBLIC,
-      ...migrated,
+      ...migrated.token,
     });
+    if (saved.success) {
+      await migrated.markMigrated();
+    }
     return Boolean(saved.success);
   } catch (error) {
     console.error(LOG_MESSAGES.DATABASE.YOUTUBE_CONNECTION_STATUS_ERROR, error);

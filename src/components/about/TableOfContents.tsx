@@ -1,6 +1,6 @@
 "use client";
 
-import { Column, Flex, Text } from "@once-ui-system/core";
+import { Column, Row, SmartLink, Text } from "@once-ui-system/core";
 import React from "react";
 import styles from "./about.module.scss";
 
@@ -24,10 +24,12 @@ const TableOfContents: React.FC<TableOfContentsProps> = ({ structure, about }) =
     if (element) {
       const elementPosition = element.getBoundingClientRect().top;
       const offsetPosition = elementPosition + window.scrollY - offset;
+      const prefersReducedMotion =
+        typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
       window.scrollTo({
         top: offsetPosition,
-        behavior: "smooth",
+        behavior: prefersReducedMotion ? "auto" : "smooth",
       });
     }
   };
@@ -36,6 +38,8 @@ const TableOfContents: React.FC<TableOfContentsProps> = ({ structure, about }) =
 
   return (
     <Column
+      as="nav"
+      aria-label="On this page"
       left="0"
       style={{
         top: "50%",
@@ -49,34 +53,40 @@ const TableOfContents: React.FC<TableOfContentsProps> = ({ structure, about }) =
     >
       {structure
         .filter((section) => section.display)
-        .map((section, sectionIndex) => (
-          <Column key={sectionIndex} gap="12">
-            <Flex
-              cursor="interactive"
+        .map((section) => (
+          <Column key={section.title} gap="12">
+            <SmartLink
+              unstyled
+              href={`#${encodeURIComponent(section.title)}`}
               className={styles.hover}
-              gap="8"
-              vertical="center"
-              onClick={() => scrollTo(section.title, 80)}
+              onClick={(e) => {
+                e.preventDefault();
+                scrollTo(section.title, 80);
+              }}
             >
-              <Flex height="1" minWidth="16" background="neutral-strong"></Flex>
-              <Text>{section.title}</Text>
-            </Flex>
+              <Row vertical="center" gap="8">
+                <Row height="1" minWidth="16" background="neutral-strong" aria-hidden />
+                <Text>{section.title}</Text>
+              </Row>
+            </SmartLink>
             {about.tableOfContent.subItems && (
               <>
-                {section.items.map((item, itemIndex) => (
-                  <Flex
-                    l={{ hide: true }}
-                    key={itemIndex}
-                    style={{ cursor: "pointer" }}
+                {section.items.map((item) => (
+                  <SmartLink
+                    key={item}
+                    unstyled
+                    href={`#${encodeURIComponent(item)}`}
                     className={styles.hover}
-                    gap="12"
-                    paddingLeft="24"
-                    vertical="center"
-                    onClick={() => scrollTo(item, 80)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      scrollTo(item, 80);
+                    }}
                   >
-                    <Flex height="1" minWidth="8" background="neutral-strong"></Flex>
-                    <Text>{item}</Text>
-                  </Flex>
+                    <Row vertical="center" gap="12" paddingLeft="24">
+                      <Row height="1" minWidth="8" background="neutral-strong" aria-hidden />
+                      <Text>{item}</Text>
+                    </Row>
+                  </SmartLink>
                 ))}
               </>
             )}

@@ -1,15 +1,16 @@
 "use client";
 
 import { useAnalytics } from "@/context/AnalyticsContext";
+import { GA_EVENT_CATEGORIES, GA_RECOMMENDED_EVENTS, isAnalyticsExcludedPath } from "@/lib/analytics";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useCallback } from "react";
 
 const SCROLL_MILESTONES = [25, 50, 75, 100] as const;
-const SKIP_PATH_PREFIXES = ["/admin", "/api/", "/spotify-", "/youtube-music-"];
 const BLOG_PATH_RE = /^\/blog\/([^/?#]+)/;
+const WORK_PATH_RE = /^\/work\/([^/?#]+)/;
 
 function shouldSkipPath(pathname: string): boolean {
-  return SKIP_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  return isAnalyticsExcludedPath(pathname);
 }
 
 function linkText(el: HTMLElement): string {
@@ -42,25 +43,28 @@ export function AnalyticsTracker() {
   const isVisible = useRef(typeof document === "undefined" ? true : document.visibilityState === "visible");
   const lastPathRef = useRef(pathname);
 
-  const flushEngagement = (path: string) => {
-    if (shouldSkipPath(path)) return;
+  const flushEngagement = useCallback(
+    (path: string) => {
+      if (shouldSkipPath(path)) return;
 
-    let totalMs = accumulatedMs.current;
-    if (isVisible.current) {
-      totalMs += Date.now() - visibleStartedAt.current;
-    }
+      let totalMs = accumulatedMs.current;
+      if (isVisible.current) {
+        totalMs += Date.now() - visibleStartedAt.current;
+      }
 
-    const seconds = Math.round(totalMs / 1000);
-    analytics.trackPageEngagement({
-      engagement_time_sec: seconds,
-      page_path: path,
-      page_title: typeof document !== "undefined" ? document.title : undefined,
-    });
+      const seconds = Math.round(totalMs / 1000);
+      analytics.trackPageEngagement({
+        engagement_time_sec: seconds,
+        page_path: path,
+        page_title: typeof document !== "undefined" ? document.title : undefined,
+      });
 
-    accumulatedMs.current = 0;
-    visibleStartedAt.current = Date.now();
-    routeStartedAt.current = Date.now();
-  };
+      accumulatedMs.current = 0;
+      visibleStartedAt.current = Date.now();
+      routeStartedAt.current = Date.now();
+    },
+    [analytics],
+  );
 
   // Page view + engagement reset on App Router navigation
   useEffect(() => {
@@ -83,16 +87,38 @@ export function AnalyticsTracker() {
 
     // Defer so document.title reflects the new route
     const id = window.setTimeout(() => {
+      const pagePath = `${window.location.pathname}${window.location.search}`;
       analytics.trackPageView({
-        page_path: `${window.location.pathname}${window.location.search}`,
+        page_path: pagePath,
         page_location: window.location.href,
         page_title: document.title,
       });
+
+      const blogSlugMatch = window.location.pathname.match(BLOG_PATH_RE);
+      if (blogSlugMatch) {
+        analytics.trackEvent(GA_RECOMMENDED_EVENTS.VIEW_ITEM, {
+          event_category: GA_EVENT_CATEGORIES.CONTENT,
+          event_action: GA_RECOMMENDED_EVENTS.VIEW_ITEM,
+          content_type: "blog_post",
+          item_id: blogSlugMatch[1],
+          item_name: document.title,
+        });
+      } else {
+        const workSlugMatch = window.location.pathname.match(WORK_PATH_RE);
+        if (workSlugMatch) {
+          analytics.trackEvent(GA_RECOMMENDED_EVENTS.VIEW_ITEM, {
+            event_category: GA_EVENT_CATEGORIES.CONTENT,
+            event_action: GA_RECOMMENDED_EVENTS.VIEW_ITEM,
+            content_type: "project",
+            item_id: workSlugMatch[1],
+            item_name: document.title,
+          });
+        }
+      }
     }, 0);
 
     return () => window.clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- flush uses latest path via refs
-  }, [pathname, analytics]);
+  }, [pathname, analytics, flushEngagement]);
 
   // Pause on hide; flush on pagehide / unload (route change flushes separately)
   useEffect(() => {
@@ -120,9 +146,7 @@ export function AnalyticsTracker() {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", onPageHide);
     };
-    // flushEngagement closes over analytics + refs; pathname gates skip paths
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname, analytics]);
+  }, [pathname, flushEngagement]);
 
   // Delegated click tracking
   useEffect(() => {
@@ -160,13 +184,35 @@ export function AnalyticsTracker() {
 
         const element_text = linkText(anchor);
         const link_url = href;
+        const cta = anchor.closest<HTMLElement>("[data-analytics-cta]");
+        const contactHost = hostnameFromHref(href);
+        const isCalOrScheduler = /cal\.com|calendly\.com/i.test(contactHost);
 
+        // Mailto / tel always fire contact (+ generate_lead), even when wrapped in data-analytics-cta
         if (href.startsWith("mailto:")) {
+          if (cta) {
+            analytics.trackCtaClick({
+              cta_id: cta.getAttribute("data-analytics-cta") || anchor.id || undefined,
+              cta_label: element_text || cta.getAttribute("data-analytics-cta") || "cta",
+              button_location: pagePath,
+              link_url,
+              element_text,
+            });
+          }
           analytics.trackContactClick({ contact_method: "email", link_url, element_text });
           return;
         }
 
         if (href.startsWith("tel:")) {
+          if (cta) {
+            analytics.trackCtaClick({
+              cta_id: cta.getAttribute("data-analytics-cta") || anchor.id || undefined,
+              cta_label: element_text || cta.getAttribute("data-analytics-cta") || "cta",
+              button_location: pagePath,
+              link_url,
+              element_text,
+            });
+          }
           analytics.trackContactClick({ contact_method: "phone", link_url, element_text });
           return;
         }
@@ -193,7 +239,23 @@ export function AnalyticsTracker() {
           return;
         }
 
-        const cta = anchor.closest<HTMLElement>("[data-analytics-cta]");
+        // Cal.com / Calendly CTAs: fire both cta_click and contact_click (generate_lead)
+        if (cta && isCalOrScheduler) {
+          analytics.trackCtaClick({
+            cta_id: cta.getAttribute("data-analytics-cta") || anchor.id || undefined,
+            cta_label: element_text || cta.getAttribute("data-analytics-cta") || "cta",
+            button_location: pagePath,
+            link_url,
+            element_text,
+          });
+          analytics.trackContactClick({
+            contact_method: contactHost || "cal.com",
+            link_url,
+            element_text,
+          });
+          return;
+        }
+
         if (cta) {
           analytics.trackCtaClick({
             cta_id: cta.getAttribute("data-analytics-cta") || anchor.id || undefined,
@@ -216,10 +278,10 @@ export function AnalyticsTracker() {
           return;
         }
 
-        const contactHost = hostnameFromHref(href);
         const isContactSocial =
-          /linkedin\.com|github\.com|calendly\.com|twitter\.com|x\.com|threads\.net/i.test(contactHost) ||
-          Boolean(anchor.closest("[data-analytics-contact]"));
+          /linkedin\.com|github\.com|cal\.com|calendly\.com|instagram\.com|twitter\.com|x\.com|threads\.net/i.test(
+            contactHost,
+          ) || Boolean(anchor.closest("[data-analytics-contact]"));
 
         if (isContactSocial && analytics.isOutboundHref(href)) {
           analytics.trackContactClick({
@@ -297,10 +359,12 @@ export function AnalyticsTracker() {
             observer?.unobserve(el);
           }
         },
-        { threshold: 0.35, rootMargin: "0px 0px -10% 0px" },
+        { threshold: 0.15, rootMargin: "0px 0px -10% 0px" },
       );
 
-      nodes.forEach((node) => observer?.observe(node));
+      nodes.forEach((node) => {
+        observer?.observe(node);
+      });
     });
 
     return () => {

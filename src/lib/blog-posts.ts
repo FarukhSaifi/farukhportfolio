@@ -29,8 +29,8 @@ interface SyncAppPost {
   tags?: string[];
   cover_image?: string;
   meta_description?: string;
-  createdAt?: string;
-  created_at?: string;
+  createdAt?: string | Date;
+  created_at?: string | Date;
   is_published_anywhere?: boolean;
 }
 
@@ -41,6 +41,7 @@ interface SyncAppListResponse {
 }
 
 const { PUBLISHED_STATUS, SUMMARY_MAX_LENGTH, SYNCAPP_PAGE_LIMIT } = BLOG_CONFIG;
+const MAX_SYNCAPP_PAGES = 20;
 
 function extractSummary(content: string): string {
   const plain = content
@@ -55,11 +56,10 @@ function extractSummary(content: string): string {
 
 function mapSyncAppPost(post: SyncAppPost): BlogPost {
   const content = post.content_markdown || "";
-  const publishedRaw = post.createdAt || post.created_at || new Date().toISOString();
-  const publishedAt = new Date(publishedRaw);
-  const publishedDate = Number.isNaN(publishedAt.getTime())
-    ? new Date().toISOString().split("T")[0]
-    : publishedAt.toISOString().split("T")[0];
+  const publishedRaw = post.createdAt || post.created_at;
+  const publishedAt = publishedRaw instanceof Date ? publishedRaw : publishedRaw ? new Date(publishedRaw) : null;
+  const publishedDate =
+    publishedAt && !Number.isNaN(publishedAt.getTime()) ? publishedAt.toISOString().split("T")[0] : "";
 
   return {
     slug: post.slug,
@@ -79,24 +79,66 @@ function mapSyncAppPost(post: SyncAppPost): BlogPost {
 
 function isPublishedPost(post: SyncAppPost): boolean {
   if (post.is_published_anywhere) return true;
-  if (!post.status) return true;
+  if (!post.status) return false;
   return post.status.toLowerCase() === PUBLISHED_STATUS;
+}
+
+async function fetchSyncAppPostsFromMongo(): Promise<BlogPost[]> {
+  try {
+    const { getMongoClient } = await import("./mongodb-client");
+    const { DATABASE_CONFIG } = await import("./constants");
+    const client = await getMongoClient();
+    const db = client.db(DATABASE_CONFIG.DATABASE_NAME);
+    const rawPosts = await db
+      .collection<SyncAppPost>("posts")
+      .find({
+        $or: [{ status: PUBLISHED_STATUS }, { is_published_anywhere: true }],
+      })
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    return rawPosts.map(mapSyncAppPost);
+  } catch (error) {
+    console.warn("Direct MongoDB fetch for SyncApp posts failed:", error);
+    return [];
+  }
+}
+
+async function fetchSyncAppPostBySlugFromMongo(slug: string): Promise<BlogPost | null> {
+  try {
+    const { getMongoClient } = await import("./mongodb-client");
+    const { DATABASE_CONFIG } = await import("./constants");
+    const client = await getMongoClient();
+    const db = client.db(DATABASE_CONFIG.DATABASE_NAME);
+    const post = await db.collection<SyncAppPost>("posts").findOne({ slug });
+
+    if (!post || !isPublishedPost(post)) return null;
+    return mapSyncAppPost(post);
+  } catch (error) {
+    console.warn(`Direct MongoDB fetch for SyncApp post "${slug}" failed:`, error);
+    return null;
+  }
 }
 
 async function fetchSyncAppPostBySlug(slug: string): Promise<BlogPost | null> {
   try {
     const res = await syncAppFetch(`/posts/slug/${encodeURIComponent(slug)}`);
 
-    if (!res.ok) return null;
-
-    const json = (await res.json()) as { success?: boolean; data?: SyncAppPost };
-    if (!json.success || !json.data || !isPublishedPost(json.data)) return null;
-
-    return mapSyncAppPost(json.data);
+    if (res.ok) {
+      const json = (await res.json()) as { success?: boolean; data?: SyncAppPost };
+      if (json.success && json.data && isPublishedPost(json.data)) {
+        return mapSyncAppPost(json.data);
+      }
+    }
   } catch (error) {
     console.warn(`Failed to fetch SyncApp post "${slug}":`, error);
-    return null;
   }
+
+  if (process.env.MONGODB_URI) {
+    return fetchSyncAppPostBySlugFromMongo(slug);
+  }
+
+  return null;
 }
 
 async function fetchAllSyncAppPosts(): Promise<BlogPost[]> {
@@ -118,15 +160,23 @@ async function fetchAllSyncAppPosts(): Promise<BlogPost[]> {
       posts.push(...pagePosts);
 
       const reportedTotalPages = json.pagination?.totalPages;
-      totalPages = reportedTotalPages && reportedTotalPages > 0 ? reportedTotalPages : page;
+      totalPages =
+        reportedTotalPages && reportedTotalPages > 0 ? Math.min(reportedTotalPages, MAX_SYNCAPP_PAGES) : page;
       page += 1;
     } while (page <= totalPages);
   } catch (error) {
-    console.warn("Failed to fetch SyncApp posts:", error);
-    return [];
+    console.warn("Failed to fetch SyncApp posts via API:", error);
   }
 
-  return posts.map(mapSyncAppPost);
+  if (posts.length > 0) {
+    return posts.map(mapSyncAppPost);
+  }
+
+  if (process.env.MONGODB_URI) {
+    return fetchSyncAppPostsFromMongo();
+  }
+
+  return [];
 }
 
 function toListItem(post: BlogPost): BlogPostListItem {

@@ -53,6 +53,8 @@ const spotifyOAuthLifecycle: MusicOAuthLifecycleConfig = {
     [SPOTIFY_CONFIG.QUERY.SHOW_DIALOG]: SPOTIFY_CONFIG.SHOW_DIALOG_VALUE,
   },
   tokenAuth: OAUTH_TOKEN_AUTH.BASIC,
+  localhostHost: SPOTIFY_CONFIG.LOCALHOST_HOST,
+  loopbackHost: SPOTIFY_CONFIG.LOOPBACK_HOST,
   allowMissingRefreshToken: false,
   rejectPostDisconnectMessage: ERROR_MESSAGES.SPOTIFY.SAVE_VIA_CLIENT_REMOVED,
   getClientId: () => EnvironmentUtils.getSpotifyClientId(),

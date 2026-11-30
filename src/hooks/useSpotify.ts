@@ -1,6 +1,6 @@
 import { useMusicServiceAuth } from "@/hooks/useMusicServiceAuth";
 import { usePublicMusicSubscription } from "@/hooks/usePublicMusicSubscription";
-import { DATABASE_CONFIG, ERROR_MESSAGES, LOG_MESSAGES, STORAGE_KEYS } from "@/lib/constants";
+import { DATABASE_CONFIG, ERROR_MESSAGES, LOG_MESSAGES, SPOTIFY_CONFIG, STORAGE_KEYS } from "@/lib/constants";
 import type { UseNowPlayingReturn } from "@/lib/interfaces";
 import { useEffect } from "react";
 
@@ -36,5 +36,12 @@ export function useSpotifyAuth() {
     logCheckAuth: LOG_MESSAGES.HOOKS.SPOTIFY_CHECK_AUTH,
     logDisconnect: LOG_MESSAGES.HOOKS.SPOTIFY_DISCONNECT,
     logRefresh: LOG_MESSAGES.HOOKS.SPOTIFY_REFRESH,
+    resolveAuthUrl: (path) => {
+      const authUrl = new URL(path, window.location.origin);
+      if (window.location.hostname === SPOTIFY_CONFIG.LOCALHOST_HOST) {
+        authUrl.hostname = SPOTIFY_CONFIG.LOOPBACK_HOST;
+      }
+      return authUrl.toString();
+    },
   });
 }

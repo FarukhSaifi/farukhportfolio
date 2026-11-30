@@ -68,8 +68,29 @@ export const NETWORK = {
   HTTP_PREFIX: "http://",
   DEFAULT_DEV_PORT: "3000",
   X_FORWARDED_FOR: "x-forwarded-for",
+  X_REAL_IP: "x-real-ip",
   UNKNOWN_CLIENT: "unknown",
   RETRY_AFTER: "Retry-After",
+} as const;
+
+/** Hire / consult CTA copy shared by work + blog detail pages. */
+export const HIRE_CONSULT_CTA = {
+  SECTION_ID: "hire-consult",
+  SECTION_NAME: "Hire / consult",
+  HEADING: "Let's build something together",
+  DESCRIPTION: "Need a senior React/Next.js engineer or consultant for your product? Book a call or email me.",
+  PRIMARY_LABEL: "Schedule a call",
+  PRIMARY_CTA_ID: "hire-schedule-call",
+  SECONDARY_LABEL: "Email me",
+  SECONDARY_CTA_ID: "hire-email",
+} as const;
+
+/** Private-route metadata titles (noindex layouts). */
+export const PRIVATE_ROUTE_TITLES = {
+  ADMIN: "Admin",
+  SPOTIFY_AUTH: "Spotify Auth",
+  SPOTIFY_SUCCESS: "Spotify Success",
+  YOUTUBE_MUSIC_SUCCESS: "YouTube Music Success",
 } as const;
 
 /** OAuth token exchange auth modes for shared music lifecycle handlers */
@@ -112,8 +133,9 @@ export const HTTP_STATUS = {
   NOT_FOUND: 404,
   METHOD_NOT_ALLOWED: 405,
   TOO_MANY_REQUESTS: 429,
-  SERVICE_UNAVAILABLE: 503,
   INTERNAL_SERVER_ERROR: 500,
+  BAD_GATEWAY: 502,
+  SERVICE_UNAVAILABLE: 503,
 } as const;
 /** Shared OAuth HTTP auth helpers for music lifecycle handlers */
 export const OAUTH_CONFIG = {
@@ -188,7 +210,7 @@ export const NOW_PLAYING_UI = {
   UNOPTIMIZED_IMAGE_HOST_MARKERS: ["ytimg.com", "ggpht.com", "mzstatic.com"] as const,
   MARQUEE_MAX_WIDTH_BUTTON: 180,
   MARQUEE_MAX_WIDTH_HOVER: 200,
-  BUTTON_ID: "about",
+  BUTTON_ID: "now-playing-link",
   FALLBACK_HREF: "#",
   AVATAR_MARGIN_LEFT: "-1.5rem",
   AVATAR_MARGIN_RIGHT: "0.25rem",
@@ -215,7 +237,7 @@ export const SPOTIFY_CONFIG = {
   /** Include podcasts; without this Spotify often returns item: null for episodes */
   CURRENTLY_PLAYING_ADDITIONAL_TYPES: "track,episode",
   REDIRECT_URI: {
-    PRODUCTION: `${process.env.NEXT_PUBLIC_BASE_URL}/spotify-success`,
+    PRODUCTION: `${(process.env.NEXT_PUBLIC_BASE_URL || "https://farukh.me").replace(/\/$/, "")}/spotify-success`,
     // Spotify rejects `localhost` — use loopback IP (http allowed only for 127.0.0.1 / ::1)
     // Register this exact URI in the Spotify Developer Dashboard redirect settings.
     DEVELOPMENT: "http://127.0.0.1:3000/spotify-success",
@@ -285,7 +307,7 @@ export const YOUTUBE_MUSIC_CONFIG = {
   TOKEN_URL: "https://oauth2.googleapis.com/token",
   SCOPES: ["https://www.googleapis.com/auth/youtube.readonly"],
   REDIRECT_URI: {
-    PRODUCTION: `${process.env.NEXT_PUBLIC_BASE_URL}/youtube-music-success`,
+    PRODUCTION: `${(process.env.NEXT_PUBLIC_BASE_URL || "https://farukh.me").replace(/\/$/, "")}/youtube-music-success`,
     // PKCE cookies are host-bound — use loopback IP locally (same pattern as Spotify)
     DEVELOPMENT: "http://127.0.0.1:3000/youtube-music-success",
   },
@@ -691,8 +713,8 @@ export const LOG_MESSAGES = {
 // Application Configuration
 export const APP_CONFIG = {
   NAME: "Farukh Saifi Portfolio",
-  VERSION: "1.5.0",
-  BASE_URL: process.env.NEXT_PUBLIC_BASE_URL || "localhost:3000",
+  VERSION: "2.3.0",
+  BASE_URL: process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000",
   ENVIRONMENT: process.env.NODE_ENV === "production" ? "production" : "development",
   IS_PRODUCTION: process.env.NODE_ENV === "production",
 } as const;

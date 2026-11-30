@@ -1,10 +1,12 @@
-import { ScrollToHash } from "@/components";
+import { Mailchimp, ScrollToHash } from "@/components";
 import { BlogPostContent } from "@/components/blog/BlogPostContent";
 import { Posts } from "@/components/blog/Posts";
 import { ShareSection } from "@/components/blog/ShareSection";
+import { HireConsultCta } from "@/components/HireConsultCta";
 import { getBlogPostBySlug, getBlogPosts } from "@/lib/blog-posts";
 import { API_ENDPOINTS, ROUTES } from "@/lib/constants";
-import { about, baseURL, blog, person } from "@/resources";
+import { buildPageMetadata } from "@/lib/seo";
+import { about, baseURL, blog, person, sameAs } from "@/resources";
 import { formatDate } from "@/utils/formatDate";
 import {
   Avatar,
@@ -13,7 +15,6 @@ import {
   HeadingNav,
   Line,
   Media,
-  Meta,
   Row,
   Schema,
   SmartLink,
@@ -41,14 +42,23 @@ export async function generateMetadata({
 
   const post = await getBlogPostBySlug(slugPath);
 
-  if (!post) return {};
+  if (!post) notFound();
 
-  return Meta.generate({
+  // Empty / missing covers: use OG generate fallback — do not invent cover assets.
+  const coverImage =
+    post.metadata.image || `${API_ENDPOINTS.OG_GENERATE}?title=${encodeURIComponent(post.metadata.title)}`;
+
+  return buildPageMetadata({
     title: post.metadata.title,
     description: post.metadata.summary,
-    baseURL: baseURL,
-    image: post.metadata.image || `${API_ENDPOINTS.OG_GENERATE}?title=${post.metadata.title}`,
+    image: coverImage,
     path: `${blog.path}/${post.slug}`,
+    type: "article",
+    publishedTime: post.metadata.publishedAt || undefined,
+    author: {
+      name: person.name,
+      url: `${baseURL}${about.path}`,
+    },
   });
 }
 
@@ -61,11 +71,6 @@ export default async function Blog({ params }: { params: Promise<{ slug: string 
   if (!post) {
     notFound();
   }
-
-  const avatars =
-    post.metadata.team?.map((person) => ({
-      src: person.avatar,
-    })) || [];
 
   return (
     <Row fillWidth>
@@ -80,6 +85,7 @@ export default async function Blog({ params }: { params: Promise<{ slug: string 
             description={post.metadata.summary}
             datePublished={post.metadata.publishedAt}
             dateModified={post.metadata.publishedAt}
+            sameAs={Object.values(sameAs).filter(Boolean)}
             image={
               post.metadata.image || `${API_ENDPOINTS.OG_GENERATE}?title=${encodeURIComponent(post.metadata.title)}`
             }
@@ -118,7 +124,7 @@ export default async function Blog({ params }: { params: Promise<{ slug: string 
               aspectRatio="16/9"
               priority
               sizes="(min-width: 768px) 100vw, 768px"
-              border="neutral-alpha-weak"
+              border
               radius="l"
               marginTop="12"
               marginBottom="8"
@@ -130,17 +136,21 @@ export default async function Blog({ params }: { params: Promise<{ slug: string 
 
           <ShareSection title={post.metadata.title} url={`${baseURL}${blog.path}/${post.slug}`} />
 
-          <Column fillWidth gap="40" horizontal="center" marginTop="40">
+          <HireConsultCta />
+
+          <Mailchimp marginTop="16" marginBottom="16" />
+
+          <Column fillWidth gap="40" horizontal="center" marginTop="24">
             <Line maxWidth="40" />
-            <Text as="h2" id="recent-posts" variant="heading-strong-xl" marginBottom="24">
+            <Heading as="h2" id="recent-posts" data-exclude-nav variant="heading-strong-xl" marginBottom="24">
               Recent posts
-            </Text>
+            </Heading>
             <Posts exclude={[post.slug]} range={[1, 2]} columns="2" thumbnail direction="column" />
           </Column>
           <ScrollToHash />
         </Column>
       </Row>
-      <Column maxWidth={12} paddingLeft="40" fitHeight position="sticky" top="80" gap="16" m={{ hide: true }}>
+      <Column maxWidth={12} paddingLeft="40" fitHeight gap="16" m={{ hide: true }}>
         <HeadingNav fitHeight />
       </Column>
     </Row>

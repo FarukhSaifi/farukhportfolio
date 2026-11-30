@@ -250,9 +250,9 @@ This project is open source and available under the [MIT License](LICENSE).
 **Farukh Saifi** - Software Engineer | MERN Stack
 
 - 📍 Location: New Delhi, India
-- 💼 Currently: Senior Consultant at Xebia India
+- 💼 Currently: Senior Software Engineer
 - 🌐 Website: [www.farukh.me](https://www.farukh.me)
-- 📧 Email: <farook1x95@gmail.com>
+- 📧 Email: <farukh.saifi@icloud.com>
 - 💻 GitHub: [@FarukhSaifi](https://github.com/FarukhSaifi)
 - 💼 LinkedIn: [farukh-saifi](https://www.linkedin.com/in/farukh-saifi)
 

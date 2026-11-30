@@ -1,73 +1,49 @@
-import { type NextRequest, NextResponse } from "next/server";
+import { verifyAdminSessionToken } from "@/lib/admin-session";
 import { AUTH_CONFIG, HTTP_STATUS } from "@/lib/constants";
 import { ApiUtils } from "@/lib/server-utils";
+import { type NextRequest, NextResponse } from "next/server";
+
+const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
 
 /**
  * API Route: Check Authentication Status
  *
- * Validates user authentication status by checking session cookies.
- * Returns user information if authenticated, null otherwise.
- *
- * @param request - Next.js App Router request object
- * @returns JSON response with authentication status and user data
+ * Verifies the signed HttpOnly session cookie via JWT signature and expiry.
  */
 export async function GET(request: NextRequest) {
   try {
     const authSession = request.cookies.get(AUTH_CONFIG.SESSION_COOKIE)?.value;
+    const user = await verifyAdminSessionToken(authSession);
 
-    // Check if session cookie exists
-    if (!authSession) {
+    if (user) {
       return NextResponse.json(
         ApiUtils.createSuccessResponse({
-          user: null,
-          isAuthenticated: false,
+          user: {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            role: user.role,
+          },
+          isAuthenticated: true,
         }),
-        { status: HTTP_STATUS.OK },
+        { status: HTTP_STATUS.OK, headers: NO_STORE_HEADERS },
       );
     }
 
-    try {
-      // Parse session data from cookie
-      const user = JSON.parse(authSession);
-
-      // Validate session data structure
-      if (user && user.isAuthenticated && user.id && user.email) {
-        return NextResponse.json(
-          ApiUtils.createSuccessResponse({
-            user: {
-              id: user.id,
-              email: user.email,
-              name: user.name,
-              role: user.role,
-            },
-            isAuthenticated: true,
-          }),
-          { status: HTTP_STATUS.OK },
-        );
-      }
-    } catch (parseError) {
-      // Log parsing error for debugging
-      console.error("Error parsing auth session:", parseError);
-    }
-
-    // Return unauthenticated status for invalid or expired sessions
     return NextResponse.json(
       ApiUtils.createSuccessResponse({
         user: null,
         isAuthenticated: false,
       }),
-      { status: HTTP_STATUS.OK },
+      { status: HTTP_STATUS.OK, headers: NO_STORE_HEADERS },
     );
-  } catch (error: any) {
-    // Log error for debugging
+  } catch (error: unknown) {
     console.error("Check auth error:", error);
-
-    // Handle and return standardized error response
-    const errorResponse = ApiUtils.handleApiError(error);
     return NextResponse.json(
-      ApiUtils.createErrorResponse(errorResponse.message, HTTP_STATUS.INTERNAL_SERVER_ERROR),
+      ApiUtils.createErrorResponse("Unable to verify session", HTTP_STATUS.INTERNAL_SERVER_ERROR),
       {
         status: HTTP_STATUS.INTERNAL_SERVER_ERROR,
+        headers: NO_STORE_HEADERS,
       },
     );
   }

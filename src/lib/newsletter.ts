@@ -5,6 +5,15 @@ export type NewsletterSubscribeResult =
   | { ok: true; alreadySubscribed: boolean }
   | { ok: false; message: string; status: number };
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function getNewsletterFromAddress(): string | null {
   return process.env.RESEND_FROM?.trim() || null;
 }
@@ -28,15 +37,6 @@ export async function subscribeToNewsletter(email: string): Promise<NewsletterSu
     };
   }
 
-  const from = getNewsletterFromAddress();
-  if (!from) {
-    return {
-      ok: false,
-      message: "Newsletter sender is not configured.",
-      status: 503,
-    };
-  }
-
   const segmentId = getNewsletterSegmentId();
   const contactParams = {
     email,
@@ -44,15 +44,14 @@ export async function subscribeToNewsletter(email: string): Promise<NewsletterSu
     ...(segmentId ? { segments: [{ id: segmentId }] } : {}),
   };
 
-  const { data: created, error: createError } = await resend.contacts.create(contactParams);
+  const { error: createError } = await resend.contacts.create(contactParams);
 
   let alreadySubscribed = false;
 
   if (createError) {
+    const lowerMessage = createError.message.toLowerCase();
     const duplicate =
-      createError.name === "validation_error" ||
-      createError.message.toLowerCase().includes("already") ||
-      createError.message.toLowerCase().includes("exist");
+      lowerMessage.includes("already") || lowerMessage.includes("exist") || lowerMessage.includes("duplicate");
 
     if (!duplicate) {
       console.error("Resend contact create failed:", createError);
@@ -81,14 +80,15 @@ export async function subscribeToNewsletter(email: string): Promise<NewsletterSu
     alreadySubscribed = true;
   }
 
+  const from = getNewsletterFromAddress();
   const notifyEmail = getNewsletterNotifyEmail();
-  if (notifyEmail && !alreadySubscribed) {
+  if (from && notifyEmail && !alreadySubscribed) {
     const { error: notifyError } = await resend.emails.send(
       {
         from,
         to: [notifyEmail],
         subject: "New newsletter subscriber",
-        html: `<p>A new subscriber joined your newsletter:</p><p><strong>${email}</strong></p>`,
+        html: `<p>A new subscriber joined your newsletter:</p><p><strong>${escapeHtml(email)}</strong></p>`,
       },
       { idempotencyKey: `newsletter-notify/${email}` },
     );
@@ -96,10 +96,6 @@ export async function subscribeToNewsletter(email: string): Promise<NewsletterSu
     if (notifyError) {
       console.warn("Newsletter notify email failed:", notifyError);
     }
-  }
-
-  if (!created?.id && !alreadySubscribed) {
-    return { ok: true, alreadySubscribed: false };
   }
 
   return { ok: true, alreadySubscribed };

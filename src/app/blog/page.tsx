@@ -2,16 +2,16 @@ import { Mailchimp } from "@/components";
 import Post from "@/components/blog/Post";
 import { getBlogPosts } from "@/lib/blog-posts";
 import { API_ENDPOINTS } from "@/lib/constants";
-import { baseURL, blog, person } from "@/resources";
-import { Column, Grid, Heading, Meta, Schema } from "@once-ui-system/core";
+import { buildPageMetadata } from "@/lib/seo";
+import { about, baseURL, blog, person, sameAs } from "@/resources";
+import { Column, Grid, Heading, Row, Schema, SmartLink, Text } from "@once-ui-system/core";
 
 export const revalidate = 300;
 
 export async function generateMetadata() {
-  return Meta.generate({
+  return buildPageMetadata({
     title: blog.title,
     description: blog.description,
-    baseURL: baseURL,
     image: `${API_ENDPOINTS.OG_GENERATE}?title=${encodeURIComponent(blog.title)}`,
     path: blog.path,
   });
@@ -26,23 +26,34 @@ export default async function Blog() {
   const earlier = posts.slice(3);
 
   return (
-    <Column maxWidth="m" paddingTop="24" fillWidth>
+    <Column
+      maxWidth="m"
+      paddingTop="24"
+      data-analytics-section="blog-index"
+      data-analytics-section-name="Blog index"
+    >
       <Schema
-        as="blogPosting"
+        as="webPage"
         baseURL={baseURL}
         title={blog.title}
         description={blog.description}
         path={blog.path}
         image={`${API_ENDPOINTS.OG_GENERATE}?title=${encodeURIComponent(blog.title)}`}
+        sameAs={Object.values(sameAs).filter(Boolean)}
         author={{
           name: person.name,
-          url: `${baseURL}/blog`,
+          url: `${baseURL}${about.path}`,
           image: `${baseURL}${person.avatar}`,
         }}
       />
-      <Heading marginBottom="l" variant="heading-strong-xl">
-        {blog.title}
-      </Heading>
+      <Row fillWidth horizontal="between" vertical="end" wrap gap="16" marginBottom="l">
+        <Heading variant="heading-strong-xl">Writing about engineering &amp; AI</Heading>
+        <SmartLink href="/api/rss" aria-label="Subscribe via RSS feed">
+          <Text variant="label-default-s" onBackground="neutral-weak">
+            RSS Feed
+          </Text>
+        </SmartLink>
+      </Row>
       <Column fillWidth flex={1} gap="40">
         {featured && <Post post={featured} thumbnail index={0} priority />}
 

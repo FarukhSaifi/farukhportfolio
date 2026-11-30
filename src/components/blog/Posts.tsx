@@ -18,7 +18,7 @@ export async function Posts({ range, columns = "1", thumbnail = false, exclude =
     allBlogs = allBlogs.filter((post) => !exclude.includes(post.slug));
   }
 
-  const sortedBlogs = allBlogs.sort((a, b) => {
+  const sortedBlogs = [...allBlogs].sort((a, b) => {
     return new Date(b.metadata.publishedAt).getTime() - new Date(a.metadata.publishedAt).getTime();
   });
 

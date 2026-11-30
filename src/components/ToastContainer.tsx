@@ -1,7 +1,7 @@
 "use client";
 
 import { Toast, toastService, ToastType } from "@/lib/toast";
-import { Button, Flex, Icon, Text } from "@once-ui-system/core";
+import { Button, Column, Icon, IconButton, type IconName, Row, Text } from "@once-ui-system/core";
 import { useEffect, useState } from "react";
 
 interface ToastProps {
@@ -24,7 +24,7 @@ function ToastItem({ toast, onRemove }: ToastProps) {
     setTimeout(() => onRemove(toast.id), 300);
   };
 
-  const getToastIcon = (type: ToastType): string => {
+  const getToastIcon = (type: ToastType): IconName => {
     switch (type) {
       case "success":
         return "check";
@@ -88,30 +88,31 @@ function ToastItem({ toast, onRemove }: ToastProps) {
 
   return (
     <div
+      role="status"
+      aria-live={toast.type === "error" ? "assertive" : "polite"}
       style={{
         transform: isVisible && !isLeaving ? "translateX(0)" : "translateX(100%)",
         opacity: isVisible && !isLeaving ? 1 : 0,
         transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
-        marginBottom: "8px",
+        minWidth: "min(320px, calc(100vw - 40px))",
+        maxWidth: "400px",
+        boxShadow: "0 4px 12px var(--neutral-alpha-medium)",
+        borderRadius: "var(--radius-m)",
       }}
     >
-      <Flex
+      <Row
         padding="m"
         background={colors.background}
         border={colors.border}
         radius="m"
         gap="s"
         vertical="start"
-        style={{
-          minWidth: "320px",
-          maxWidth: "400px",
-          boxShadow: "0 4px 12px rgba(0, 0, 0, 0.15)",
-        }}
+        fillWidth
       >
         <Icon name={getToastIcon(toast.type)} onBackground={colors.icon} size="s" />
 
-        <Flex direction="column" gap="xs" flex={1}>
-          <Text variant="body-default-s" onBackground={colors.title} style={{ fontWeight: 600 }}>
+        <Column gap="xs" flex={1}>
+          <Text variant="label-strong-s" onBackground={colors.title}>
             {toast.title}
           </Text>
           {toast.message && (
@@ -124,17 +125,20 @@ function ToastItem({ toast, onRemove }: ToastProps) {
               variant="secondary"
               size="s"
               onClick={toast.action.onClick}
-              style={{ alignSelf: "flex-start", marginTop: "4px" }}
             >
               {toast.action.label}
             </Button>
           )}
-        </Flex>
+        </Column>
 
-        <Button variant="secondary" size="s" onClick={handleRemove} style={{ padding: "4px", minWidth: "auto" }}>
-          <Icon name="close" size="xs" onBackground="neutral-weak" />
-        </Button>
-      </Flex>
+        <IconButton
+          icon="close"
+          variant="secondary"
+          size="s"
+          aria-label="Dismiss notification"
+          onClick={handleRemove}
+        />
+      </Row>
     </div>
   );
 }
@@ -150,21 +154,17 @@ export function ToastContainer() {
   if (toasts.length === 0) return null;
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        top: "20px",
-        right: "20px",
-        zIndex: 9999,
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "flex-end",
-        gap: "8px",
-      }}
+    <Column
+      position="fixed"
+      top="20"
+      right="20"
+      zIndex={9}
+      horizontal="end"
+      gap="8"
     >
       {toasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} onRemove={(id) => toastService.remove(id)} />
       ))}
-    </div>
+    </Column>
   );
 }

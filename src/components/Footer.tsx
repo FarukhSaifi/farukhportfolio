@@ -1,4 +1,5 @@
-import { person, social } from "@/resources";
+import { ROUTES } from "@/lib/constants";
+import { about, person, social } from "@/resources";
 import { IconButton, Row, SmartLink, Text } from "@once-ui-system/core";
 import styles from "./Footer.module.scss";
 
@@ -24,11 +25,27 @@ export const Footer = () => {
           <Text onBackground="neutral-weak">© {currentYear} /</Text>
           <Text paddingX="4">{person.name}</Text>
           <Text onBackground="neutral-weak">
-            {/* Usage of this template requires attribution. Please don't remove the link to Once UI unless you have a Pro license. */}
-            / Build your portfolio with <SmartLink href="https://farukh.me">Farukh Saifi 🧑🏻‍💻</SmartLink>
+            /{" "}
+            <SmartLink href={ROUTES.HOME} aria-label="Home">
+              New Delhi, India
+            </SmartLink>{" "}
+            ·{" "}
+            <SmartLink href="/api/rss" aria-label="RSS Feed">
+              RSS
+            </SmartLink>
           </Text>
         </Text>
         <Row gap="16" data-analytics-contact="footer">
+          {about.calendar.display && (
+            <IconButton
+              href={about.calendar.link}
+              icon="calendar"
+              tooltip="Schedule a call"
+              size="s"
+              variant="ghost"
+              aria-label="Schedule a call"
+            />
+          )}
           {social.map(
             (item) =>
               item.link && (

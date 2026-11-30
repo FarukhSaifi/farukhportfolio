@@ -16,7 +16,10 @@ export async function GET(request: NextRequest) {
 
   try {
     const page = await getBlogPostsPaginated(offset, limit);
-    return NextResponse.json({ success: true, data: page });
+    return NextResponse.json(
+      { success: true, data: page },
+      { headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" } },
+    );
   } catch (error) {
     console.error("Failed to load blog posts page:", error);
     return NextResponse.json({ success: false, error: "Failed to load blog posts" }, { status: 500 });

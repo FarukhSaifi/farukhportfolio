@@ -39,8 +39,14 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: TypeScript & Lint
+      - name: TypeScript check
         run: npm run lint
+
+      - name: Biome lint
+        run: npm run biome-lint
+
+      - name: ESLint check
+        run: npx eslint .
 
       - name: Dependency audit
         run: npm audit --audit-level=high

@@ -2,45 +2,12 @@
 
 import { usePathname } from "next/navigation";
 
-import { Fade, Flex, Line, Row, ToggleButton } from "@once-ui-system/core";
+import { Fade, Line, Row, ToggleButton } from "@once-ui-system/core";
 
 import { ROUTES } from "@/lib/constants";
 import { about, blog, display, gallery, person, routes, work } from "@/resources";
 import styles from "./Header.module.scss";
 import { ThemeToggle } from "./ThemeToggle";
-
-type TimeDisplayProps = {
-  timeZone: string;
-  locale?: string; // Optionally allow locale, defaulting to 'en-GB'
-};
-
-// const TimeDisplay: React.FC<TimeDisplayProps> = ({ timeZone, locale = "en-GB" }) => {
-//   const [currentTime, setCurrentTime] = useState("");
-
-//   useEffect(() => {
-//     const updateTime = () => {
-//       const now = new Date();
-//       const options: Intl.DateTimeFormatOptions = {
-//         timeZone,
-//         hour: "2-digit",
-//         minute: "2-digit",
-//         second: "2-digit",
-//         hour12: false,
-//       };
-//       const timeString = new Intl.DateTimeFormat(locale, options).format(now);
-//       setCurrentTime(timeString);
-//     };
-
-//     updateTime();
-//     const intervalId = setInterval(updateTime, 1000);
-
-//     return () => clearInterval(intervalId);
-//   }, [timeZone, locale]);
-
-//   return <>{currentTime}</>;
-// };
-
-// export default TimeDisplay;
 
 export const Header = () => {
   const pathname = usePathname() ?? "";
@@ -58,7 +25,7 @@ export const Header = () => {
         fillWidth
         padding="8"
         horizontal="center"
-        data-border="rounded"
+        themeBorder="rounded"
         data-analytics-nav="primary"
         s={{
           position: "fixed",
@@ -69,9 +36,10 @@ export const Header = () => {
         </Row>
         <Row fillWidth horizontal="center">
           <Row
+            as="nav"
+            aria-label="Primary navigation"
             className={styles.navPill}
             background="page"
-            border="neutral-alpha-weak"
             radius="m-4"
             shadow="l"
             padding="4"
@@ -92,6 +60,7 @@ export const Header = () => {
                       prefixIcon="home"
                       href={ROUTES.HOME}
                       selected={pathname === ROUTES.HOME}
+                      aria-current={pathname === ROUTES.HOME ? "page" : undefined}
                       aria-label="Home"
                     />
                   </Row>
@@ -100,6 +69,7 @@ export const Header = () => {
                       prefixIcon="home"
                       href={ROUTES.HOME}
                       selected={pathname === ROUTES.HOME}
+                      aria-current={pathname === ROUTES.HOME ? "page" : undefined}
                       aria-label="Home"
                       size="l"
                     />
@@ -115,6 +85,7 @@ export const Header = () => {
                       href={ROUTES.ABOUT}
                       label={about.label}
                       selected={pathname === ROUTES.ABOUT}
+                      aria-current={pathname === ROUTES.ABOUT ? "page" : undefined}
                       aria-label="About"
                     />
                   </Row>
@@ -123,6 +94,7 @@ export const Header = () => {
                       prefixIcon="person"
                       href={ROUTES.ABOUT}
                       selected={pathname === ROUTES.ABOUT}
+                      aria-current={pathname === ROUTES.ABOUT ? "page" : undefined}
                       aria-label="About"
                       size="l"
                     />
@@ -137,6 +109,7 @@ export const Header = () => {
                       href={ROUTES.WORK}
                       label={work.label}
                       selected={pathname.startsWith(ROUTES.WORK)}
+                      aria-current={pathname.startsWith(ROUTES.WORK) ? "page" : undefined}
                       aria-label="Work"
                     />
                   </Row>
@@ -145,6 +118,7 @@ export const Header = () => {
                       prefixIcon="grid"
                       href={ROUTES.WORK}
                       selected={pathname.startsWith(ROUTES.WORK)}
+                      aria-current={pathname.startsWith(ROUTES.WORK) ? "page" : undefined}
                       aria-label="Work"
                       size="l"
                     />
@@ -159,6 +133,7 @@ export const Header = () => {
                       href={ROUTES.BLOG}
                       label={blog.label}
                       selected={pathname.startsWith(ROUTES.BLOG)}
+                      aria-current={pathname.startsWith(ROUTES.BLOG) ? "page" : undefined}
                       aria-label="Blog"
                     />
                   </Row>
@@ -167,6 +142,7 @@ export const Header = () => {
                       prefixIcon="book"
                       href={ROUTES.BLOG}
                       selected={pathname.startsWith(ROUTES.BLOG)}
+                      aria-current={pathname.startsWith(ROUTES.BLOG) ? "page" : undefined}
                       aria-label="Blog"
                       size="l"
                     />
@@ -181,6 +157,7 @@ export const Header = () => {
                       href={ROUTES.GALLERY}
                       label={gallery.label}
                       selected={pathname.startsWith(ROUTES.GALLERY)}
+                      aria-current={pathname.startsWith(ROUTES.GALLERY) ? "page" : undefined}
                       aria-label="Gallery"
                     />
                   </Row>
@@ -189,6 +166,7 @@ export const Header = () => {
                       prefixIcon="gallery"
                       href={ROUTES.GALLERY}
                       selected={pathname.startsWith(ROUTES.GALLERY)}
+                      aria-current={pathname.startsWith(ROUTES.GALLERY) ? "page" : undefined}
                       aria-label="Gallery"
                       size="l"
                     />
@@ -196,20 +174,19 @@ export const Header = () => {
                 </>
               )}
               {display.themeSwitcher && (
-                <>
+                <Row hide s={{ hide: false }} vertical="center" gap="4">
                   <Line background="neutral-alpha-medium" vert maxHeight="24" />
                   <ThemeToggle />
-                </>
+                </Row>
               )}
             </Row>
           </Row>
         </Row>
-        <Flex fillWidth horizontal="end" vertical="center" s={{ hide: true }}>
-          <Flex paddingRight="12" horizontal="end" vertical="center" textVariant="body-default-s" gap="20">
-            <ThemeToggle />
-            {/* <Flex hide="s">{display.time && <TimeDisplay timeZone={person.location} />}</Flex> */}
-          </Flex>
-        </Flex>
+        <Row fillWidth horizontal="end" vertical="center" s={{ hide: true }}>
+          <Row paddingRight="12" horizontal="end" vertical="center" textVariant="body-default-s" gap="20">
+            {display.themeSwitcher && <ThemeToggle />}
+          </Row>
+        </Row>
       </Row>
     </>
   );

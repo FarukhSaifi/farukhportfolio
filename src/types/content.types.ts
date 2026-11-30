@@ -1,4 +1,5 @@
 import { IconName } from "@/resources/icons";
+import type { IconName as CoreIconName } from "@once-ui-system/core";
 import { zones } from "tzdata";
 
 /**
@@ -37,7 +38,7 @@ export type Person = {
 
 /**
  * Newsletter Section
- * @description The below information will be displayed on the Home page in Newsletter block
+ * @description Displayed in the Newsletter subscription blocks across the site
  */
 export type Newsletter = {
   /** Whether to display the newsletter section */
@@ -73,11 +74,8 @@ export type Social = Array<{
  * Base interface for page configuration with common properties.
  */
 export interface BasePageConfig {
-  /** Path to the page
-   *
-   * The path should be relative to the public directory
-   */
-  path: `/${string}` | string;
+  /** Route path for the page (e.g. "/about", "/blog") */
+  path: `/${string}`;
   /** Label for navigation or display */
   label: string;
   /** Title of the page */
@@ -200,7 +198,7 @@ export interface About extends BasePageConfig {
       /** Skill tags */
       tags?: Array<{
         name: string;
-        icon?: string;
+        icon?: CoreIconName;
       }>;
       /** Images related to the skill */
       images?: Array<{
@@ -240,7 +238,7 @@ export interface Gallery extends BasePageConfig {
     src: string;
     /** Image alt text */
     alt: string;
-    /** Image orientation (horizontal/vertical) */
-    orientation: string;
+    /** Image orientation */
+    orientation: "horizontal" | "vertical";
   }>;
 }

@@ -1,13 +1,13 @@
 import { Projects } from "@/components/work/Projects";
 import { API_ENDPOINTS } from "@/lib/constants";
-import { about, baseURL, person, work } from "@/resources";
-import { Column, Heading, Meta, Schema } from "@once-ui-system/core";
+import { buildPageMetadata } from "@/lib/seo";
+import { about, baseURL, person, sameAs, work } from "@/resources";
+import { Column, Heading, Schema } from "@once-ui-system/core";
 
 export async function generateMetadata() {
-  return Meta.generate({
+  return buildPageMetadata({
     title: work.title,
     description: work.description,
-    baseURL: baseURL,
     image: `${API_ENDPOINTS.OG_GENERATE}?title=${encodeURIComponent(work.title)}`,
     path: work.path,
   });
@@ -27,6 +27,7 @@ export default function Work() {
         path={work.path}
         title={work.title}
         description={work.description}
+        sameAs={Object.values(sameAs).filter(Boolean)}
         image={`${API_ENDPOINTS.OG_GENERATE}?title=${encodeURIComponent(work.title)}`}
         author={{
           name: person.name,
@@ -35,7 +36,7 @@ export default function Work() {
         }}
       />
       <Heading marginBottom="l" variant="heading-strong-xl" align="center">
-        {work.title}
+        Selected Projects
       </Heading>
       <Projects />
     </Column>

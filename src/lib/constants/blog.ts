@@ -22,9 +22,17 @@ export const MERMAID_CONFIG = {
   SECURITY_LEVEL: "strict",
   THEME_DARK: "dark",
   THEME_LIGHT: "default",
+  /** Fail closed if dynamic import / render never settles (e.g. blocked /_next chunks). */
+  RENDER_TIMEOUT_MS: 15_000,
+  /**
+   * Shape-delimiter chars that must be quoted inside node labels
+   * (e.g. `D[Tracking Server (Blocked)]` → `D["Tracking Server (Blocked)"]`).
+   */
+  LABEL_RESERVED_CHARS: /[()[\]{}]/,
 } as const;
 
 export const MERMAID_MESSAGES = {
   RENDER_FAILED: "Unable to render Mermaid diagram.",
   LOADING: "Loading diagram…",
+  EMPTY_CHART: "Diagram source is empty.",
 } as const;

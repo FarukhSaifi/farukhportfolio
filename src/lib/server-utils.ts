@@ -181,6 +181,7 @@ export class SpotifyUtils {
     access_token: string;
     expires_in: number;
     token_type: string;
+    refresh_token?: string;
   } | null> {
     try {
       const response = await fetch(SPOTIFY_CONFIG.AUTH_BASE_URL, {
@@ -195,6 +196,7 @@ export class SpotifyUtils {
           grant_type: SPOTIFY_CONFIG.GRANT_TYPE.REFRESH_TOKEN,
           refresh_token: refreshToken,
         }),
+        signal: AbortSignal.timeout(8000),
       });
 
       if (!response.ok) {
@@ -207,6 +209,7 @@ export class SpotifyUtils {
         access_token: data.access_token,
         expires_in: data.expires_in,
         token_type: data.token_type || SPOTIFY_CONFIG.DEFAULT_TOKEN_TYPE,
+        ...(typeof data.refresh_token === "string" && data.refresh_token ? { refresh_token: data.refresh_token } : {}),
       };
     } catch (error) {
       console.error("Error refreshing Spotify token:", error);

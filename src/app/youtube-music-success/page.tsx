@@ -10,7 +10,7 @@ import {
   YOUTUBE_MUSIC_UI,
   musicApiUrl,
 } from "@/lib/constants";
-import { Button, Card, Flex, Heading, Spinner, Text } from "@once-ui-system/core";
+import { Button, Column, Heading, Row, Spinner, Text } from "@once-ui-system/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
@@ -90,86 +90,56 @@ export default function YoutubeMusicSuccessPage() {
 
   if (isLoading) {
     return (
-      <Flex
-        direction="column"
-        fillWidth
-        horizontal="center"
-        vertical="center"
-        style={{ position: "fixed", inset: 0, zIndex: 10 }}
-        gap="xl"
-        padding="xl"
-        background="neutral-weak"
-      >
-        <Card padding="xl" background="neutral-strong" border="neutral-medium" radius="m">
-          <Flex direction="column" gap="l" horizontal="center">
-            <Spinner size="l" />
-            <Heading variant="display-strong-l">{YOUTUBE_MUSIC_UI.LOADING_PROCESSING}</Heading>
-            <Text variant="body-default-l" onBackground="neutral-weak">
-              {YOUTUBE_MUSIC_UI.LOADING_EXCHANGING}
-            </Text>
-          </Flex>
-        </Card>
-      </Flex>
+      <Column center fillWidth padding="xl" gap="xl" style={{ minHeight: "65vh" }}>
+        <Column background="surface" border radius="l" padding="xl" gap="l" horizontal="center">
+          <Spinner size="l" />
+          <Heading variant="display-strong-l">{YOUTUBE_MUSIC_UI.LOADING_PROCESSING}</Heading>
+          <Text variant="body-default-l" onBackground="neutral-weak">
+            {YOUTUBE_MUSIC_UI.LOADING_EXCHANGING}
+          </Text>
+        </Column>
+      </Column>
     );
   }
 
   if (error) {
     return (
-      <Flex
-        direction="column"
-        fillWidth
-        horizontal="center"
-        vertical="center"
-        style={{ position: "fixed", inset: 0, zIndex: 10 }}
-        gap="xl"
-        padding="xl"
-        background="neutral-weak"
-      >
-        <Card padding="xl" background="neutral-strong" border="neutral-medium" radius="m" maxWidth="l">
-          <Flex direction="column" gap="l" horizontal="center">
-            <Heading variant="heading-strong-l">{YOUTUBE_MUSIC_UI.ERROR_TITLE}</Heading>
-            <Text variant="body-default-m" onBackground="neutral-weak">
-              {error}
-            </Text>
-            <Flex gap="m" wrap horizontal="center">
-              <Button href={ROUTES.ADMIN} variant="primary">
-                {YOUTUBE_MUSIC_UI.GO_TO_ADMIN}
-              </Button>
-              <Button
-                href={musicApiUrl("AUTH", DATABASE_CONFIG.MUSIC_SERVICES.YOUTUBE_MUSIC)}
-                variant="secondary"
-              >
-                {YOUTUBE_MUSIC_UI.TRY_AGAIN}
-              </Button>
-            </Flex>
-          </Flex>
-        </Card>
-      </Flex>
+      <Column center fillWidth padding="xl" gap="xl" style={{ minHeight: "65vh" }}>
+        <Column
+          background="accent-alpha-weak"
+          border="accent-alpha-medium"
+          radius="l"
+          padding="xl"
+          gap="l"
+          horizontal="center"
+          maxWidth="m"
+        >
+          <Heading variant="heading-strong-l" onBackground="accent-strong">
+            {YOUTUBE_MUSIC_UI.ERROR_TITLE}
+          </Heading>
+          <Text variant="body-default-m" onBackground="accent-strong" align="center">
+            {error}
+          </Text>
+          <Row gap="m" wrap horizontal="center">
+            <Button href={ROUTES.ADMIN}>{YOUTUBE_MUSIC_UI.GO_TO_ADMIN}</Button>
+            <Button href={musicApiUrl("AUTH", DATABASE_CONFIG.MUSIC_SERVICES.YOUTUBE_MUSIC)} variant="secondary">
+              {YOUTUBE_MUSIC_UI.TRY_AGAIN}
+            </Button>
+          </Row>
+        </Column>
+      </Column>
     );
   }
 
   return (
-    <Flex
-      direction="column"
-      fillWidth
-      horizontal="center"
-      vertical="center"
-      style={{ position: "fixed", inset: 0, zIndex: 10 }}
-      gap="xl"
-      padding="xl"
-      background="neutral-weak"
-    >
-      <Card padding="xl" background="neutral-strong" border="neutral-medium" radius="m" maxWidth="l">
-        <Flex direction="column" gap="l" horizontal="center">
-          <Heading variant="display-strong-l">{YOUTUBE_MUSIC_UI.SUCCESS_TITLE}</Heading>
-          <Text variant="body-default-l" onBackground="neutral-weak">
-            {YOUTUBE_MUSIC_UI.TOKENS_SAVED_MESSAGE}
-          </Text>
-          <Button href={`${ROUTES.ADMIN}?tab=youtube-music`} variant="primary">
-            {YOUTUBE_MUSIC_UI.GO_TO_ADMIN}
-          </Button>
-        </Flex>
-      </Card>
-    </Flex>
+    <Column center fillWidth padding="xl" gap="xl" style={{ minHeight: "55vh" }}>
+      <Column background="surface" border radius="l" padding="xl" gap="l" horizontal="center" maxWidth="m">
+        <Heading variant="display-strong-l">{YOUTUBE_MUSIC_UI.SUCCESS_TITLE}</Heading>
+        <Text variant="body-default-l" onBackground="neutral-weak" align="center">
+          {YOUTUBE_MUSIC_UI.TOKENS_SAVED_MESSAGE}
+        </Text>
+        <Button href={`${ROUTES.ADMIN}?tab=youtube-music`}>{YOUTUBE_MUSIC_UI.GO_TO_ADMIN}</Button>
+      </Column>
+    </Column>
   );
 }

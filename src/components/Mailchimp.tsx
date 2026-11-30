@@ -5,7 +5,7 @@ import { useToast } from "@/hooks/useToast";
 import { getEmailValidationError } from "@/lib/validation";
 import { mailchimp, newsletter } from "@/resources";
 import type { OnceUiOpacity } from "@/types";
-import { Background, Button, Column, Heading, Input, Row, SpacingToken, Text } from "@once-ui-system/core";
+import { Background, Button, Column, Heading, Input, Row, type SpacingToken, Text, VisuallyHidden } from "@once-ui-system/core";
 import { FormEvent, useMemo, useState } from "react";
 
 export const Mailchimp: React.FC<React.ComponentProps<typeof Column>> = ({ ...flex }) => {
@@ -13,11 +13,11 @@ export const Mailchimp: React.FC<React.ComponentProps<typeof Column>> = ({ ...fl
   const [error, setError] = useState("");
   const [touched, setTouched] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [subscribedMessage, setSubscribedMessage] = useState<string | null>(null);
   const { success, error: showError } = useToast();
   const { trackNewsletterSubscribe } = useAnalytics();
 
   const validationError = useMemo(() => getEmailValidationError(email), [email]);
-  const canSubmit = !validationError && !isSubmitting;
 
   const validate = (value: string) => {
     const message = getEmailValidationError(value);
@@ -28,6 +28,7 @@ export const Mailchimp: React.FC<React.ComponentProps<typeof Column>> = ({ ...fl
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setEmail(value);
+    if (subscribedMessage) setSubscribedMessage(null);
 
     if (touched) {
       validate(value);
@@ -63,6 +64,7 @@ export const Mailchimp: React.FC<React.ComponentProps<typeof Column>> = ({ ...fl
       const json = (await response.json()) as {
         success?: boolean;
         message?: string;
+        data?: { alreadySubscribed?: boolean };
       };
 
       if (!response.ok || !json.success) {
@@ -70,8 +72,12 @@ export const Mailchimp: React.FC<React.ComponentProps<typeof Column>> = ({ ...fl
         return;
       }
 
-      success("Subscribed!", json.message || "Thanks for subscribing!");
-      trackNewsletterSubscribe({ event_label: "newsletter_form" });
+      const msg = json.message || "Thanks for subscribing!";
+      success("Subscribed!", msg);
+      setSubscribedMessage(msg);
+      if (!json.data?.alreadySubscribed) {
+        trackNewsletterSubscribe({ event_label: "newsletter_form" });
+      }
       setEmail("");
       setError("");
       setTouched(false);
@@ -94,11 +100,11 @@ export const Mailchimp: React.FC<React.ComponentProps<typeof Column>> = ({ ...fl
       horizontal="center"
       align="center"
       background="surface"
-      border="neutral-alpha-weak"
       {...flex}
     >
       <Background
         top="0"
+        left="0"
         position="absolute"
         mask={{
           x: mailchimp.effects.mask.x,
@@ -140,7 +146,7 @@ export const Mailchimp: React.FC<React.ComponentProps<typeof Column>> = ({ ...fl
         }}
       />
       <Column maxWidth="xs" horizontal="center">
-        <Heading marginBottom="s" variant="display-strong-xs">
+        <Heading as="h2" marginBottom="s" variant="display-strong-xs">
           {newsletter.title}
         </Heading>
         <Text wrap="balance" marginBottom="l" variant="body-default-l" onBackground="neutral-weak">
@@ -158,22 +164,9 @@ export const Mailchimp: React.FC<React.ComponentProps<typeof Column>> = ({ ...fl
         id="newsletter-subscribe-form"
         name="newsletter-subscribe-form"
       >
-        <Row fillWidth maxWidth={24} s={{ direction: "column" }} gap="8">
-          <label
-            htmlFor="newsletter-email"
-            style={{
-              position: "absolute",
-              width: "1px",
-              height: "1px",
-              padding: "0",
-              margin: "-1px",
-              overflow: "hidden",
-              clip: "rect(0, 0, 0, 0)",
-              whiteSpace: "nowrap",
-              border: "0",
-            }}
-          >
-            Email address
+        <Row maxWidth={24} s={{ direction: "column" }} gap="8">
+          <label htmlFor="newsletter-email">
+            <VisuallyHidden>Email address</VisuallyHidden>
           </label>
           <Input
             id="newsletter-email"
@@ -196,15 +189,20 @@ export const Mailchimp: React.FC<React.ComponentProps<typeof Column>> = ({ ...fl
             tabIndex={-1}
             autoComplete="off"
             aria-hidden="true"
-            style={{ position: "absolute", left: "-5000px" }}
+            style={{ position: "absolute", left: "-5000px", pointerEvents: "none" }}
           />
           <Row height="48" vertical="center">
-            <Button type="submit" size="m" fillWidth disabled={!canSubmit}>
+            <Button type="submit" size="m" fillWidth disabled={isSubmitting} data-analytics-tracked>
               {isSubmitting ? "Subscribing..." : "Subscribe"}
             </Button>
           </Row>
         </Row>
       </form>
+      {subscribedMessage && (
+        <Text role="status" marginTop="m" variant="label-default-s" onBackground="brand-weak">
+          {subscribedMessage}
+        </Text>
+      )}
     </Column>
   );
 };

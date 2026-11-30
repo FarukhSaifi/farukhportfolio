@@ -11,7 +11,7 @@ import {
   SUCCESS_MESSAGES,
   musicApiUrl,
 } from "@/lib/constants";
-import { Button, Card, Flex, Heading, Spinner, Text } from "@once-ui-system/core";
+import { Button, Column, Heading, Row, Spinner, Text } from "@once-ui-system/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
@@ -88,76 +88,65 @@ export default function SpotifySuccessPage() {
 
   if (isLoading) {
     return (
-      <Flex
-        direction="column"
-        fillWidth
-        horizontal="center"
-        vertical="center"
-        style={{ position: "fixed", inset: 0, zIndex: 10 }}
-        gap="xl"
-        padding="xl"
-        background="neutral-weak"
-      >
-        <Card padding="xl" background="neutral-strong" border="neutral-medium" radius="m">
-          <Flex direction="column" gap="l" horizontal="center">
-            <Spinner size="l" />
-            <Heading variant="display-strong-l">{SPOTIFY_UI.LOADING_PROCESSING}</Heading>
-            <Text variant="body-default-l" onBackground="neutral-weak">
-              {SPOTIFY_UI.LOADING_EXCHANGING}
-            </Text>
-          </Flex>
-        </Card>
-      </Flex>
+      <Column center fillWidth padding="xl" gap="xl" style={{ minHeight: "65vh" }}>
+        <Column background="surface" border radius="l" padding="xl" gap="l" horizontal="center">
+          <Spinner size="l" />
+          <Heading variant="display-strong-l">{SPOTIFY_UI.LOADING_PROCESSING}</Heading>
+          <Text variant="body-default-l" onBackground="neutral-weak">
+            {SPOTIFY_UI.LOADING_EXCHANGING}
+          </Text>
+        </Column>
+      </Column>
     );
   }
 
   if (error) {
     return (
-      <Flex
-        direction="column"
-        fillWidth
-        horizontal="center"
-        vertical="center"
-        style={{ position: "fixed", inset: 0, zIndex: 10 }}
-        gap="xl"
-        padding="xl"
-        background="neutral-weak"
-      >
-        <Card padding="xl" background="accent-alpha-weak" border="accent-alpha-medium" radius="m" maxWidth="l">
-          <Flex direction="column" gap="l" style={{ alignItems: "center" }}>
-            <Heading variant="display-strong-m" onBackground="accent-weak">
-              {SPOTIFY_UI.ERROR_TITLE}
-            </Heading>
-            <Text variant="body-default-m" onBackground="accent-weak" style={{ textAlign: "center" }}>
-              {error}
-            </Text>
-            <Button href={ROUTES.SPOTIFY_AUTH} variant="primary" size="l">
-              {SPOTIFY_UI.TRY_AGAIN}
-            </Button>
-          </Flex>
-        </Card>
-      </Flex>
+      <Column center fillWidth padding="xl" gap="xl" style={{ minHeight: "65vh" }}>
+        <Column
+          background="accent-alpha-weak"
+          border="accent-alpha-medium"
+          radius="l"
+          padding="xl"
+          gap="l"
+          horizontal="center"
+          maxWidth="m"
+        >
+          <Heading variant="display-strong-m" onBackground="accent-strong">
+            {SPOTIFY_UI.ERROR_TITLE}
+          </Heading>
+          <Text variant="body-default-m" onBackground="accent-strong" align="center">
+            {error}
+          </Text>
+          <Button href={ROUTES.SPOTIFY_AUTH} size="l">
+            {SPOTIFY_UI.TRY_AGAIN}
+          </Button>
+        </Column>
+      </Column>
     );
   }
 
   return (
-    <Flex style={{ minHeight: "50vh", justifyContent: "center", alignItems: "center" }}>
-      <Card padding="xl" maxWidth="m">
-        <Flex direction="column" gap="l" style={{ alignItems: "center" }}>
-          <Heading variant="display-strong-m">{SPOTIFY_UI.SUCCESS_TITLE}</Heading>
-          <Flex direction="column" gap="m" style={{ alignItems: "center" }}>
-            <Text variant="body-default-m">{SPOTIFY_UI.MESSAGE_CONNECTED}</Text>
-            <Text variant="body-default-s" onBackground="neutral-weak">
-              {SPOTIFY_UI.TOKENS_SAVED_MESSAGE}
-            </Text>
-          </Flex>
-          <Flex gap="m">
-            <Button href={ROUTES.HOME} variant="primary">
-              {SPOTIFY_UI.GO_TO_HOME}
-            </Button>
-          </Flex>
-        </Flex>
-      </Card>
-    </Flex>
+    <Column center fillWidth padding="xl" style={{ minHeight: "55vh" }}>
+      <Column background="surface" border radius="l" padding="xl" gap="l" horizontal="center" maxWidth="m">
+        <Heading variant="display-strong-m">{SPOTIFY_UI.SUCCESS_TITLE}</Heading>
+        <Column gap="m" horizontal="center">
+          <Text variant="body-default-m" align="center">
+            {SPOTIFY_UI.MESSAGE_CONNECTED}
+          </Text>
+          <Text variant="body-default-s" onBackground="neutral-weak" align="center">
+            {SPOTIFY_UI.TOKENS_SAVED_MESSAGE}
+          </Text>
+        </Column>
+        <Row gap="m" horizontal="center" wrap>
+          <Button href={`${ROUTES.ADMIN}?tab=spotify`}>
+            Go to Admin
+          </Button>
+          <Button href={ROUTES.HOME} variant="secondary">
+            {SPOTIFY_UI.GO_TO_HOME}
+          </Button>
+        </Row>
+      </Column>
+    </Column>
   );
 }

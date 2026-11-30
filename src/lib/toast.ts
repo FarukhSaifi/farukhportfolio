@@ -49,7 +49,9 @@ class ToastService {
    * @private
    */
   private notify() {
-    this.listeners.forEach((listener) => listener([...this.toasts]));
+    this.listeners.forEach((listener) => {
+      listener([...this.toasts]);
+    });
   }
 
   /**

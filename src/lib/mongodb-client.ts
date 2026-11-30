@@ -43,6 +43,8 @@ async function connectWithRetry(): Promise<MongoClient> {
 
     try {
       await client.connect();
+      client.once("close", resetCachedClientPromise);
+      client.once("topologyClosed", resetCachedClientPromise);
       return client;
     } catch (error) {
       lastError = error;

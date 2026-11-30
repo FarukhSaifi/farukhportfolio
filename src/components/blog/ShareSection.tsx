@@ -2,7 +2,7 @@
 
 import { useAnalytics } from "@/context/AnalyticsContext";
 import { socialSharing } from "@/resources";
-import { Button, Row, Text, useToast } from "@once-ui-system/core";
+import { Button, type IconName, Row, Text, useToast } from "@once-ui-system/core";
 
 interface ShareSectionProps {
   title: string;
@@ -11,7 +11,7 @@ interface ShareSectionProps {
 
 interface SocialPlatform {
   name: string;
-  icon: string;
+  icon: IconName;
   label: string;
   generateUrl: (title: string, url: string) => string;
 }
@@ -112,14 +112,14 @@ export function ShareSection({ title, url }: ShareSectionProps) {
     .filter((platform) => platform.name); // Filter out platforms that don't exist in our definitions
 
   return (
-    <Row fillWidth center gap="16" marginTop="32" marginBottom="16">
+    <Row fillWidth center gap="16" marginTop="32" marginBottom="16" wrap>
       <Text variant="label-default-m" onBackground="neutral-weak">
         Share this post:
       </Text>
-      <Row data-border="rounded" gap="16" horizontal="center" wrap>
-        {enabledPlatforms.map((platform, index) => (
+      <Row themeBorder="rounded" gap="16" horizontal="center" wrap>
+        {enabledPlatforms.map((platform) => (
           <Button
-            key={index}
+            key={platform.key}
             variant="secondary"
             size="s"
             href={platform.generateUrl(title, url)}
@@ -145,6 +145,7 @@ export function ShareSection({ title, url }: ShareSectionProps) {
             onClick={handleCopy}
             prefixIcon="openLink"
             aria-label="Copy link to clipboard"
+            data-analytics-tracked
           />
         )}
       </Row>
