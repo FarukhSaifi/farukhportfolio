@@ -8,9 +8,10 @@ import classNames from "classnames";
 
 import { Footer, Header, Providers, RouteGuard } from "@/components";
 import { ANALYTICS, APP_CONFIG } from "@/lib/constants";
-import { about, baseURL, dataStyle, effects, fonts, home, person, sameAs, style } from "@/resources";
+import { baseURL, dataStyle, effects, fonts, home, person, sameAs, style } from "@/resources";
 import type { OnceUiOpacity } from "@/types";
-import { Background, Column, RevealFx, Row, type SpacingToken, VisuallyHidden } from "@once-ui-system/core";
+import { Background, Column, Row, type SpacingToken, VisuallyHidden } from "@once-ui-system/core";
+import { RevealFx } from "@once-ui-system/fx";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
 const VALID_GTM_ID_RE = /^GTM-[A-Z0-9]+$/;
@@ -197,7 +198,7 @@ gtag('js',new Date());gtag('config','${gaMeasurementId}',{send_page_view:false})
             padding="0"
             horizontal="center"
           >
-            <RevealFx fill position="absolute" revealedByDefault={true}>
+            <RevealFx fill position="absolute" defaultRevealed>
               <Background
                 mask={{
                   x: effects.mask.x,
