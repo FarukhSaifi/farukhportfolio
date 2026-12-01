@@ -50,7 +50,8 @@ async function getSyncAppAccessToken(): Promise<string | null> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
-      cache: "no-store",
+      // `cache: "no-store"` would opt ISR routes (sitemap, blog) into dynamic rendering.
+      next: { revalidate: SYNCAPP_CONFIG.FETCH_REVALIDATE_SECONDS },
       signal: AbortSignal.timeout(SYNCAPP_CONFIG.FETCH_TIMEOUT_MS),
     });
 
