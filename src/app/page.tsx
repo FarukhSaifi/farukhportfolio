@@ -4,17 +4,17 @@ import { buildPageMetadata } from "@/lib/seo";
 import { about, baseURL, home, person, routes, sameAs } from "@/resources";
 import {
   Avatar,
-  Tag,
+  Badge,
   Button,
   Column,
   Heading,
   Line,
+  RevealFx,
   Row,
   Schema,
   SmartLink,
   Text,
 } from "@once-ui-system/core";
-import { RevealFx } from "@once-ui-system/fx";
 import dynamic from "next/dynamic";
 
 const Mailchimp = dynamic(() => import("@/components").then((mod) => mod.Mailchimp));
@@ -61,9 +61,8 @@ export default function Home() {
       <Column fillWidth horizontal="center" gap="m" data-analytics-section="hero" data-analytics-section-name="Hero">
         <Column maxWidth="s" horizontal="center" align="center">
           {home.featured.display && (
-            <RevealFx defaultRevealed fillWidth horizontal="center" paddingTop="16" paddingBottom="32">
-              <Tag
-                variant="announce"
+            <RevealFx revealedByDefault={true} fillWidth horizontal="center" paddingTop="16" paddingBottom="32">
+              <Badge
                 background="brand-alpha-weak"
                 paddingX="12"
                 paddingY="4"
@@ -74,16 +73,16 @@ export default function Home() {
                 data-analytics-cta="featured"
               >
                 <Row paddingY="2">{home.featured.title}</Row>
-              </Tag>
+              </Badge>
             </RevealFx>
           )}
-          <RevealFx defaultRevealed translateY="4" fillWidth horizontal="center" paddingBottom="16">
+          <RevealFx revealedByDefault={true} translateY="4" fillWidth horizontal="center" paddingBottom="16">
             <Heading wrap="balance" variant="display-strong-l">
               {home.headline}
             </Heading>
           </RevealFx>
           <RevealFx
-            defaultRevealed
+            revealedByDefault={true}
             translateY="8"
             delay={100}
             fillWidth
@@ -94,7 +93,7 @@ export default function Home() {
               {home.subline}
             </Text>
           </RevealFx>
-          <RevealFx defaultRevealed paddingTop="12" delay={200} horizontal="center">
+          <RevealFx revealedByDefault={true} paddingTop="12" delay={200} horizontal="center">
             <Row gap="12" wrap horizontal="center">
               {about.calendar.display && (
                 <Button

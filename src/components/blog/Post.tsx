@@ -6,15 +6,7 @@ import { ROUTES } from "@/lib/constants";
 import type { BlogPostCardProps } from "@/lib/interfaces";
 import { person } from "@/resources";
 import { formatDate } from "@/utils/formatDate";
-import {
-  Avatar,
-  Card,
-  Column,
-  Heading,
-  Row,
-  Text,
-} from "@once-ui-system/core";
-import { RevealFx } from "@once-ui-system/fx";
+import { Avatar, Card, Column, Heading, RevealFx, Row, Text } from "@once-ui-system/core";
 
 export default function Post({ post, thumbnail, direction, index = 0, priority = false }: BlogPostCardProps) {
   const { trackPostClick } = useAnalytics();
@@ -22,7 +14,7 @@ export default function Post({ post, thumbnail, direction, index = 0, priority =
   const href = `${ROUTES.BLOG}/${post.slug}`;
 
   return (
-    <RevealFx fillWidth translateY={12} delay={revealDelay} duration={1000} defaultRevealed>
+    <RevealFx fillWidth translateY={12} delay={revealDelay} speed="fast" revealedByDefault>
       <Card
         fillWidth
         href={href}

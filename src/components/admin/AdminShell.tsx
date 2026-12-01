@@ -117,7 +117,7 @@ function AdminShellContent() {
           value: service.id,
           label: service.label,
         }))}
-        onValueChange={handleTabChange}
+        onChange={handleTabChange}
       />
 
       {!activeService.enabled && (

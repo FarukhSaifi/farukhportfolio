@@ -147,15 +147,11 @@ export default function About() {
                     backdropFilter: "blur(var(--static-space-1))",
                   }}
                 >
-                  <Row paddingLeft="12">
-                    <Icon name="calendar" onBackground="brand-weak" />
-                  </Row>
-                  <Row paddingX="8" paddingY="8">
-                    <Text onBackground="neutral-strong">Schedule a call</Text>
-                  </Row>
-                  <Row paddingRight="12">
-                    <Icon name="chevronRight" onBackground="brand-weak" />
-                  </Row>
+                  <Icon paddingLeft="12" name="calendar" onBackground="brand-weak" />
+                  <Text paddingX="8" paddingY="8" onBackground="neutral-strong">
+                    Schedule a call
+                  </Text>
+                  <Icon paddingRight="12" name="chevronRight" onBackground="brand-weak" />
                 </Row>
               </SmartLink>
             )}

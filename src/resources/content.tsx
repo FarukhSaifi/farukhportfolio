@@ -73,11 +73,11 @@ const home: Home = {
   },
   subline: (
     <>
-      I&apos;m <Text as="span" variant="heading-strong-xl">{person.firstName}</Text>, a{" "}
-      <Text as="span" variant="heading-strong-xl">
+      I&apos;m <Text as="span" size="xl" weight="strong">{person.firstName}</Text>, a{" "}
+      <Text as="span" size="xl" weight="strong">
         {person.role}
       </Text>{" "} at {" "}
-      <Text as="span" variant="heading-strong-xl">
+      <Text as="span" size="xl" weight="strong">
         Earth 🌏
       </Text>
       — turning ambiguous problems into resilient, intelligent products.

@@ -1,7 +1,7 @@
 "use client";
 
 import { gallery } from "@/resources";
-import { Column, Grid, Media, Text } from "@once-ui-system/core";
+import { Column, MasonryGrid, Media, Text } from "@once-ui-system/core";
 
 export default function GalleryView() {
   if (gallery.images.length === 0) {
@@ -15,7 +15,7 @@ export default function GalleryView() {
   }
 
   return (
-    <Grid masonry columns={2} s={{ columns: 1 }}>
+    <MasonryGrid columns={2} s={{ columns: 1 }}>
       {gallery.images.map((image, index) => (
         <Media
           enlarge
@@ -28,6 +28,6 @@ export default function GalleryView() {
           alt={image.alt}
         />
       ))}
-    </Grid>
+    </MasonryGrid>
   );
 }
