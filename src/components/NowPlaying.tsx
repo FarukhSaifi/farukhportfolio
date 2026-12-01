@@ -3,7 +3,15 @@
 import { usePriorityMusicNowPlaying } from "@/hooks/useMusicNowPlaying";
 import { APPLE_MUSIC_UI, DATABASE_CONFIG, NOW_PLAYING_UI, SPOTIFY_UI } from "@/lib/constants";
 import type { MusicDisplaySource } from "@/lib/interfaces";
-import { Avatar, Button, Column, RevealFx, Row, Spinner, Text } from "@once-ui-system/core";
+import {
+  Avatar,
+  Button,
+  Column,
+  Row,
+  Spinner,
+  Text,
+} from "@once-ui-system/core";
+import { RevealFx } from "@once-ui-system/fx";
 import { useState } from "react";
 import MarqueeTextCSS from "./MarqueeTextCSS";
 
@@ -58,7 +66,7 @@ export default function NowPlaying() {
         }
       }}
     >
-      <RevealFx translateY="12" delay={400} horizontal="start" revealedByDefault>
+      <RevealFx translateY="12" delay={400} horizontal="start" defaultRevealed>
         <Column gap="4" horizontal="center">
           <Text variant="label-default-s" onBackground={showLiveBadge ? "brand-weak" : "neutral-weak"}>
             {statusLabel}

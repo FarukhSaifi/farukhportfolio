@@ -3,7 +3,15 @@
 import styles from "@/components/LazyMedia.module.scss";
 import { useAnalytics } from "@/context/AnalyticsContext";
 import type { ProjectCardProps } from "@/lib/interfaces";
-import { Carousel, Column, Heading, RevealFx, Row, SmartLink, Text } from "@once-ui-system/core";
+import {
+  Carousel,
+  Column,
+  Heading,
+  Row,
+  SmartLink,
+  Text,
+} from "@once-ui-system/core";
+import { RevealFx } from "@once-ui-system/fx";
 import classNames from "classnames";
 import { useEffect, useRef, useState } from "react";
 
@@ -52,7 +60,7 @@ function LazyProjectCarousel({ images, title, priority }: { images: string[]; ti
       {shouldLoad && (
         <div className={classNames(styles.mediaWrap, mediaReady && styles.mediaWrapVisible)} onLoad={() => setMediaReady(true)} onError={() => setMediaReady(true)}>
           <Carousel
-            revealedByDefault
+            defaultRevealed
             aspectRatio="16 / 9"
             priority={priority}
             sizes="(max-width: 768px) 100vw, 480px"
@@ -73,7 +81,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({ href, images = [], tit
   const revealDelay = Math.min(index * 80, 480);
 
   return (
-    <RevealFx fillWidth translateY="12" delay={revealDelay} speed="fast" revealedByDefault={index === 0}>
+    <RevealFx fillWidth translateY="12" delay={revealDelay} duration={1000} defaultRevealed={index === 0}>
       <Column fillWidth gap="m">
         <LazyProjectCarousel images={images} title={title} priority={priority} />
         <Column fillWidth paddingX="s" paddingTop="12" paddingBottom="24" gap="m">

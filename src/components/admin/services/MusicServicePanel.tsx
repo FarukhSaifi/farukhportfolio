@@ -146,7 +146,7 @@ export function MusicServicePanel({
               {copy.REFRESH}
             </Button>
             <Button
-              variant="danger"
+              tone="danger"
               size="m"
               loading={actionLoading === ADMIN_ACTION_KEYS.DISCONNECT}
               disabled={!isConnected || Boolean(actionLoading)}

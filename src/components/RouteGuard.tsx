@@ -4,7 +4,7 @@ import NotFound from "@/app/not-found";
 import { API_ENDPOINTS, isAuthRequiredPath, ROUTE_GUARD_UI, ROUTES } from "@/lib/constants";
 import type { RouteGuardProps } from "@/lib/interfaces";
 import { protectedRoutes, routes } from "@/resources";
-import { Button, Column, Heading, PasswordInput, Spinner } from "@once-ui-system/core";
+import { Button, Column, Heading, Input, Spinner } from "@once-ui-system/core";
 import { usePathname, useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 
@@ -161,12 +161,13 @@ const RouteGuard: React.FC<RouteGuardProps> = ({ children }) => {
         </Heading>
         <form onSubmit={handlePasswordSubmit} style={{ width: "100%" }}>
           <Column fillWidth gap="8" horizontal="center">
-            <PasswordInput
+            <Input
               id="password"
+              type="password"
               label={ROUTE_GUARD_UI.PASSWORD_LABEL}
               value={password}
               disabled={submitting}
-              onChange={(e) => setPassword(e.target.value)}
+              onValueChange={setPassword}
               errorMessage={error}
             />
             <Button type="submit" loading={submitting}>
