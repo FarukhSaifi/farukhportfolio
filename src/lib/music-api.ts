@@ -1,3 +1,4 @@
+import { verifySameOriginRequest } from "@/lib/admin-session";
 import {
   createAppleMusicDeveloperToken,
   getMusicKitId,
@@ -21,7 +22,7 @@ import type { MusicOAuthLifecycleConfig, MusicServiceId } from "@/lib/interfaces
 import { getPriorityPublicNowPlayingPayload } from "@/lib/music-now-playing-priority";
 import { MUSIC_OAUTH_LIFECYCLES } from "@/lib/music-oauth-services";
 import { enforcePublicNowPlayingRateLimit, sanitizePublicNowPlayingPayload } from "@/lib/public-now-playing-safe";
-import { ApiUtils } from "@/lib/server-utils";
+import { ApiUtils } from "@/utils/server-utils";
 import { requireAdminSession } from "@/lib/spotify-admin-auth";
 import { getPublicNowPlayingPayload } from "@/lib/spotify-now-playing";
 import type { NextApiRequest, NextApiResponse } from "next";
@@ -71,6 +72,7 @@ export function getOAuthLifecycle(service: MusicServiceId): MusicOAuthLifecycleC
 
 /** Apple MusicKit developer-token bootstrap (admin GET) */
 export async function handleAppleMusicAuth(req: NextApiRequest, res: NextApiResponse): Promise<void> {
+  res.setHeader(SPOTIFY_CONFIG.HEADERS.CACHE_CONTROL, "no-store");
   if (req.method !== HTTP_METHODS.GET) {
     res
       .status(HTTP_STATUS.METHOD_NOT_ALLOWED)
@@ -81,7 +83,7 @@ export async function handleAppleMusicAuth(req: NextApiRequest, res: NextApiResp
   }
 
   try {
-    if (!requireAdminSession(req)) {
+    if (!(await requireAdminSession(req))) {
       res
         .status(HTTP_STATUS.UNAUTHORIZED)
         .json(ApiUtils.createErrorResponse(ERROR_MESSAGES.APPLE_MUSIC.ADMIN_REQUIRED, HTTP_STATUS.UNAUTHORIZED));
@@ -102,15 +104,20 @@ export async function handleAppleMusicAuth(req: NextApiRequest, res: NextApiResp
     );
   } catch (error: unknown) {
     console.error(LOG_MESSAGES.MUSIC_API.APPLE_AUTH_ERROR, error);
-    const errorResponse = ApiUtils.handleApiError(error);
     res
       .status(HTTP_STATUS.INTERNAL_SERVER_ERROR)
-      .json(ApiUtils.createErrorResponse(errorResponse.message, HTTP_STATUS.INTERNAL_SERVER_ERROR));
+      .json(
+        ApiUtils.createErrorResponse(
+          ERROR_MESSAGES.APPLE_MUSIC.DEVELOPER_TOKEN_FAILED,
+          HTTP_STATUS.INTERNAL_SERVER_ERROR,
+        ),
+      );
   }
 }
 
 /** Store Music User Token from MusicKit.authorize() (admin POST) */
 export async function handleAppleMusicExchangeCode(req: NextApiRequest, res: NextApiResponse): Promise<void> {
+  res.setHeader(SPOTIFY_CONFIG.HEADERS.CACHE_CONTROL, "no-store");
   if (req.method !== HTTP_METHODS.POST) {
     res
       .status(HTTP_STATUS.METHOD_NOT_ALLOWED)
@@ -120,8 +127,15 @@ export async function handleAppleMusicExchangeCode(req: NextApiRequest, res: Nex
     return;
   }
 
+  if (!verifySameOriginRequest(req.headers.origin, req.headers.host)) {
+    res
+      .status(HTTP_STATUS.FORBIDDEN)
+      .json(ApiUtils.createErrorResponse(ERROR_MESSAGES.GENERAL.CSRF_ORIGIN_MISMATCH, HTTP_STATUS.FORBIDDEN));
+    return;
+  }
+
   try {
-    if (!requireAdminSession(req)) {
+    if (!(await requireAdminSession(req))) {
       res
         .status(HTTP_STATUS.UNAUTHORIZED)
         .json(ApiUtils.createErrorResponse(ERROR_MESSAGES.APPLE_MUSIC.ADMIN_REQUIRED, HTTP_STATUS.UNAUTHORIZED));
@@ -172,15 +186,15 @@ export async function handleAppleMusicExchangeCode(req: NextApiRequest, res: Nex
       .json(ApiUtils.createSuccessResponse({ isConnected: true }, SUCCESS_MESSAGES.APPLE_MUSIC.CONNECTED));
   } catch (error: unknown) {
     console.error(LOG_MESSAGES.MUSIC_API.APPLE_EXCHANGE_ERROR, error);
-    const errorResponse = ApiUtils.handleApiError(error);
     res
       .status(HTTP_STATUS.INTERNAL_SERVER_ERROR)
-      .json(ApiUtils.createErrorResponse(errorResponse.message, HTTP_STATUS.INTERNAL_SERVER_ERROR));
+      .json(ApiUtils.createErrorResponse(ERROR_MESSAGES.APPLE_MUSIC.SAVE_FAILED, HTTP_STATUS.INTERNAL_SERVER_ERROR));
   }
 }
 
 /** Public-safe Apple Music connection status */
 export async function handleAppleMusicGetToken(req: NextApiRequest, res: NextApiResponse): Promise<void> {
+  res.setHeader(SPOTIFY_CONFIG.HEADERS.CACHE_CONTROL, "no-store");
   if (req.method !== HTTP_METHODS.GET) {
     res
       .status(HTTP_STATUS.METHOD_NOT_ALLOWED)
@@ -209,15 +223,16 @@ export async function handleAppleMusicGetToken(req: NextApiRequest, res: NextApi
         .json(ApiUtils.createErrorResponse(ERROR_MESSAGES.DATABASE.FETCH_FAILED, HTTP_STATUS.SERVICE_UNAVAILABLE));
       return;
     }
-    const errorResponse = ApiUtils.handleApiError(error);
+    // Never return raw Error.message to clients — fixed safe message only.
     res
       .status(HTTP_STATUS.INTERNAL_SERVER_ERROR)
-      .json(ApiUtils.createErrorResponse(errorResponse.message, HTTP_STATUS.INTERNAL_SERVER_ERROR));
+      .json(ApiUtils.createErrorResponse(ERROR_MESSAGES.GENERAL.UNKNOWN_ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR));
   }
 }
 
 /** Revalidate stored Music User Token (admin POST) */
 export async function handleAppleMusicRefreshToken(req: NextApiRequest, res: NextApiResponse): Promise<void> {
+  res.setHeader(SPOTIFY_CONFIG.HEADERS.CACHE_CONTROL, "no-store");
   if (req.method !== HTTP_METHODS.POST) {
     res
       .status(HTTP_STATUS.METHOD_NOT_ALLOWED)
@@ -227,8 +242,15 @@ export async function handleAppleMusicRefreshToken(req: NextApiRequest, res: Nex
     return;
   }
 
+  if (!verifySameOriginRequest(req.headers.origin, req.headers.host)) {
+    res
+      .status(HTTP_STATUS.FORBIDDEN)
+      .json(ApiUtils.createErrorResponse(ERROR_MESSAGES.GENERAL.CSRF_ORIGIN_MISMATCH, HTTP_STATUS.FORBIDDEN));
+    return;
+  }
+
   try {
-    if (!requireAdminSession(req)) {
+    if (!(await requireAdminSession(req))) {
       res
         .status(HTTP_STATUS.UNAUTHORIZED)
         .json(ApiUtils.createErrorResponse(ERROR_MESSAGES.APPLE_MUSIC.ADMIN_REQUIRED_SHORT, HTTP_STATUS.UNAUTHORIZED));
@@ -269,15 +291,15 @@ export async function handleAppleMusicRefreshToken(req: NextApiRequest, res: Nex
       .json(ApiUtils.createSuccessResponse({ refreshed: true }, SUCCESS_MESSAGES.APPLE_MUSIC.REFRESHED));
   } catch (error: unknown) {
     console.error(LOG_MESSAGES.MUSIC_API.APPLE_REFRESH_ERROR, error);
-    const errorResponse = ApiUtils.handleApiError(error);
     res
       .status(HTTP_STATUS.INTERNAL_SERVER_ERROR)
-      .json(ApiUtils.createErrorResponse(errorResponse.message, HTTP_STATUS.INTERNAL_SERVER_ERROR));
+      .json(ApiUtils.createErrorResponse(ERROR_MESSAGES.APPLE_MUSIC.SAVE_FAILED, HTTP_STATUS.INTERNAL_SERVER_ERROR));
   }
 }
 
 /** Admin disconnect Apple Music (DELETE) */
 export async function handleAppleMusicDisconnect(req: NextApiRequest, res: NextApiResponse): Promise<void> {
+  res.setHeader(SPOTIFY_CONFIG.HEADERS.CACHE_CONTROL, "no-store");
   if (req.method !== HTTP_METHODS.DELETE) {
     res
       .status(HTTP_STATUS.METHOD_NOT_ALLOWED)
@@ -287,8 +309,15 @@ export async function handleAppleMusicDisconnect(req: NextApiRequest, res: NextA
     return;
   }
 
+  if (!verifySameOriginRequest(req.headers.origin, req.headers.host)) {
+    res
+      .status(HTTP_STATUS.FORBIDDEN)
+      .json(ApiUtils.createErrorResponse(ERROR_MESSAGES.GENERAL.CSRF_ORIGIN_MISMATCH, HTTP_STATUS.FORBIDDEN));
+    return;
+  }
+
   try {
-    if (!requireAdminSession(req)) {
+    if (!(await requireAdminSession(req))) {
       res
         .status(HTTP_STATUS.UNAUTHORIZED)
         .json(ApiUtils.createErrorResponse(ERROR_MESSAGES.APPLE_MUSIC.ADMIN_REQUIRED_SHORT, HTTP_STATUS.UNAUTHORIZED));
@@ -313,10 +342,11 @@ export async function handleAppleMusicDisconnect(req: NextApiRequest, res: NextA
       .json(ApiUtils.createSuccessResponse({ isConnected: false }, SUCCESS_MESSAGES.APPLE_MUSIC.DISCONNECTED));
   } catch (error: unknown) {
     console.error(LOG_MESSAGES.MUSIC_API.APPLE_DISCONNECT_ERROR, error);
-    const apiError = ApiUtils.handleApiError(error);
     res
       .status(HTTP_STATUS.INTERNAL_SERVER_ERROR)
-      .json(ApiUtils.createErrorResponse(apiError.message, HTTP_STATUS.INTERNAL_SERVER_ERROR));
+      .json(
+        ApiUtils.createErrorResponse(ERROR_MESSAGES.APPLE_MUSIC.DISCONNECT_FAILED, HTTP_STATUS.INTERNAL_SERVER_ERROR),
+      );
   }
 }
 
@@ -329,7 +359,7 @@ export async function handlePriorityPublicNowPlaying(req: NextApiRequest, res: N
     return;
   }
 
-  if (!enforcePublicNowPlayingRateLimit(req, res)) {
+  if (!(await enforcePublicNowPlayingRateLimit(req, res))) {
     return;
   }
 
@@ -339,10 +369,9 @@ export async function handlePriorityPublicNowPlaying(req: NextApiRequest, res: N
     res.status(HTTP_STATUS.OK).json(ApiUtils.createSuccessResponse(response));
   } catch (error: unknown) {
     console.error(LOG_MESSAGES.MUSIC_API.PRIORITY_PUBLIC_NOW_PLAYING_ERROR, error);
-    const errorResponse = ApiUtils.handleApiError(error);
     res
       .status(HTTP_STATUS.INTERNAL_SERVER_ERROR)
-      .json(ApiUtils.createErrorResponse(errorResponse.message, HTTP_STATUS.INTERNAL_SERVER_ERROR));
+      .json(ApiUtils.createErrorResponse(ERROR_MESSAGES.GENERAL.UNKNOWN_ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR));
   }
 }
 
@@ -359,7 +388,7 @@ export async function handlePublicNowPlaying(
     return;
   }
 
-  if (!enforcePublicNowPlayingRateLimit(req, res)) {
+  if (!(await enforcePublicNowPlayingRateLimit(req, res))) {
     return;
   }
 
@@ -389,9 +418,8 @@ export async function handlePublicNowPlaying(
     res.status(HTTP_STATUS.OK).json(ApiUtils.createSuccessResponse(response));
   } catch (error: unknown) {
     console.error(LOG_MESSAGES.MUSIC_API.publicNowPlayingError(service), error);
-    const errorResponse = ApiUtils.handleApiError(error);
     res
       .status(HTTP_STATUS.INTERNAL_SERVER_ERROR)
-      .json(ApiUtils.createErrorResponse(errorResponse.message, HTTP_STATUS.INTERNAL_SERVER_ERROR));
+      .json(ApiUtils.createErrorResponse(ERROR_MESSAGES.GENERAL.UNKNOWN_ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR));
   }
 }

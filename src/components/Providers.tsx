@@ -4,6 +4,7 @@ import { AnalyticsTracker } from "@/components/AnalyticsTracker";
 import { GoogleTagManager } from "@/components/GoogleTagManager";
 import { ToastContainer } from "@/components/ToastContainer";
 import { AnalyticsProvider } from "@/context/AnalyticsContext";
+import { isAnalyticsExcludedPath } from "@/lib/analytics";
 import { APP_CONFIG } from "@/lib/constants";
 import {
   BorderStyle,
@@ -15,6 +16,7 @@ import {
   SolidStyle,
   SolidType,
   SurfaceStyle,
+  Theme,
   ThemeProvider,
   ToastProvider,
   TransitionStyle,
@@ -29,6 +31,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <LayoutProvider>
       <ThemeProvider
+        theme={style.theme as Theme}
         brand={style.brand as Schemes}
         accent={style.accent as Schemes}
         neutral={style.neutral as NeutralColor}
@@ -60,7 +63,19 @@ export function Providers({ children }: { children: React.ReactNode }) {
           </ToastProvider>
         </DataThemeProvider>
         <ToastContainer />
-        {APP_CONFIG.IS_PRODUCTION && <Analytics />}
+        {APP_CONFIG.IS_PRODUCTION && (
+          <Analytics
+            beforeSend={(event) => {
+              try {
+                const path = new URL(event.url).pathname;
+                if (isAnalyticsExcludedPath(path)) return null;
+              } catch {
+                // Ignore malformed URLs
+              }
+              return event;
+            }}
+          />
+        )}
         <GoogleTagManager />
       </ThemeProvider>
     </LayoutProvider>

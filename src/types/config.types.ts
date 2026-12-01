@@ -9,8 +9,8 @@ import {
   Theme,
   TransitionStyle,
 } from "@once-ui-system/core";
+import type { OnceUIFont } from "@once-ui-system/core/config";
 import { ChartMode, ChartVariant } from "@once-ui-system/core/data";
-import { NextFontWithVariable } from "next/dist/compiled/@next/font";
 
 /** Once UI opacity scale for Background effects (avoids importing renamed package types). */
 export type OnceUiOpacity = 0 | 10 | 20 | 30 | 40 | 50 | 60 | 70 | 80 | 90 | 100;
@@ -38,10 +38,10 @@ export type ProtectedRoutesConfig = Record<`/${string}`, boolean>;
  * Font configuration for each variant.
  */
 export type FontsConfig = {
-  heading: NextFontWithVariable;
-  body: NextFontWithVariable;
-  label: NextFontWithVariable;
-  code: NextFontWithVariable;
+  heading: OnceUIFont;
+  body: OnceUIFont;
+  label: OnceUIFont;
+  code: OnceUIFont;
 };
 
 /**
@@ -146,6 +146,8 @@ export type SameAsConfig = {
   threads: string;
   linkedin: string;
   discord: string;
+  github?: string;
+  instagram?: string;
 };
 
 /**

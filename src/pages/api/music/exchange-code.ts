@@ -5,7 +5,7 @@ import {
   requireMusicServiceId,
 } from "@/lib/music-api";
 import { createExchangeCodeHandler } from "@/lib/music-oauth-lifecycle";
-import { ApiUtils } from "@/lib/server-utils";
+import { ApiUtils } from "@/utils/server-utils";
 import type { NextApiRequest, NextApiResponse } from "next";
 
 /**

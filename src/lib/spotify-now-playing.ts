@@ -6,7 +6,7 @@ import type {
   PublicNowPlayingPayload,
   SimplifiedTrack,
 } from "@/lib/interfaces";
-import { SpotifyUtils } from "@/lib/server-utils";
+import { SpotifyUtils } from "@/utils/server-utils";
 
 function toSimplifiedTrack(doc: {
   title: string;
@@ -45,6 +45,7 @@ async function requestCurrentlyPlaying(accessToken: string): Promise<Response> {
       [SPOTIFY_CONFIG.HEADERS.AUTHORIZATION]: `${SPOTIFY_CONFIG.DEFAULT_TOKEN_TYPE} ${accessToken}`,
       [SPOTIFY_CONFIG.HEADERS.CONTENT_TYPE]: SPOTIFY_CONFIG.HEADERS.JSON,
     },
+    signal: AbortSignal.timeout(8000),
   });
 }
 
@@ -58,6 +59,7 @@ async function refreshAccessToken(refreshToken: string): Promise<string | null> 
     access_token: refreshResult.access_token,
     expires_in: refreshResult.expires_in,
     token_type: refreshResult.token_type,
+    ...(refreshResult.refresh_token ? { refresh_token: refreshResult.refresh_token } : {}),
   });
 
   if (!updateResult.success) {
@@ -105,17 +107,32 @@ export async function getCurrentlyPlaying(): Promise<CurrentlyPlayingResult> {
   let accessToken = tokenResult.data.access_token;
   const refreshToken = tokenResult.data.refresh_token;
 
-  let response = await requestCurrentlyPlaying(accessToken);
+  try {
+    let response = await requestCurrentlyPlaying(accessToken);
 
-  if (response.status === HTTP_STATUS.UNAUTHORIZED && refreshToken) {
-    const refreshedToken = await refreshAccessToken(refreshToken);
-    if (refreshedToken) {
-      accessToken = refreshedToken;
-      response = await requestCurrentlyPlaying(accessToken);
+    if (response.status === HTTP_STATUS.UNAUTHORIZED && refreshToken) {
+      const refreshedToken = await refreshAccessToken(refreshToken);
+      if (refreshedToken) {
+        accessToken = refreshedToken;
+        response = await requestCurrentlyPlaying(accessToken);
+      }
     }
-  }
 
-  return parseSpotifyResponse(response);
+    return await parseSpotifyResponse(response);
+  } catch (error) {
+    console.warn("Spotify currently-playing request failed:", error);
+    return {
+      ok: false,
+      status: HTTP_STATUS.BAD_GATEWAY,
+      error: ERROR_MESSAGES.SPOTIFY.FETCH_PLAYING_FAILED,
+    };
+  }
+}
+
+function safeIsoTimestamp(value: string | Date | undefined | null): string {
+  if (!value) return new Date().toISOString();
+  const parsed = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
 }
 
 /**
@@ -129,23 +146,26 @@ export async function getPublicNowPlayingPayload(): Promise<PublicNowPlayingPayl
   const spotify = DATABASE_CONFIG.MUSIC_SERVICES.SPOTIFY;
 
   if (result.ok && result.payload.isPlaying && result.payload.track) {
-    // Update last-played on every live play (clears/replaces prior entry)
     await databaseService.saveMusicLastPlayed(spotify, result.payload.track);
+    const timestamp = new Date().toISOString();
     return {
       isPlaying: true,
       isLastPlayed: false,
       track: result.payload.track,
-      timestamp: new Date().toISOString(),
+      playedAt: timestamp,
+      timestamp,
     };
   }
 
   const last = await databaseService.getMusicLastPlayed(spotify);
   if (last) {
+    const timestamp = safeIsoTimestamp(last.playedAt);
     return {
       isPlaying: false,
       isLastPlayed: true,
       track: toSimplifiedTrack(last),
-      timestamp: last.playedAt instanceof Date ? last.playedAt.toISOString() : new Date(last.playedAt).toISOString(),
+      playedAt: timestamp,
+      timestamp,
     };
   }
 

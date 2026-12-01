@@ -1,28 +1,23 @@
 "use client";
 
 import { LazyMedia } from "@/components/LazyMedia";
-import { BlogPostListItem } from "@/lib/blog-posts";
+import { useAnalytics } from "@/context/AnalyticsContext";
 import { ROUTES } from "@/lib/constants";
+import type { BlogPostCardProps } from "@/lib/interfaces";
 import { person } from "@/resources";
 import { formatDate } from "@/utils/formatDate";
-import { Avatar, Card, Column, RevealFx, Row, Text } from "@once-ui-system/core";
+import { Avatar, Card, Column, Heading, RevealFx, Row, Text } from "@once-ui-system/core";
 
-interface PostProps {
-  post: BlogPostListItem;
-  thumbnail: boolean;
-  direction?: "row" | "column";
-  index?: number;
-  priority?: boolean;
-}
-
-export default function Post({ post, thumbnail, direction, index = 0, priority = false }: PostProps) {
-  const revealDelay = Math.min(index * 0.08, 0.48);
+export default function Post({ post, thumbnail, direction, index = 0, priority = false }: BlogPostCardProps) {
+  const { trackPostClick } = useAnalytics();
+  const revealDelay = Math.min(index * 80, 480);
+  const href = `${ROUTES.BLOG}/${post.slug}`;
 
   return (
     <RevealFx fillWidth translateY={12} delay={revealDelay} speed="fast" revealedByDefault>
       <Card
         fillWidth
-        href={`${ROUTES.BLOG}/${post.slug}`}
+        href={href}
         transition="micro-medium"
         direction={direction}
         border="transparent"
@@ -31,9 +26,15 @@ export default function Post({ post, thumbnail, direction, index = 0, priority =
         radius="l-4"
         gap={direction === "column" ? undefined : "24"}
         s={{ direction: "column" }}
-        data-analytics-post
-        data-analytics-post-slug={post.slug}
-        data-analytics-post-title={post.metadata.title}
+        data-analytics-tracked
+        onClick={() =>
+          trackPostClick({
+            post_slug: post.slug,
+            post_title: post.metadata.title,
+            link_url: href,
+            element_text: post.metadata.title,
+          })
+        }
       >
         {post.metadata.image && thumbnail && (
           <LazyMedia
@@ -45,7 +46,7 @@ export default function Post({ post, thumbnail, direction, index = 0, priority =
         )}
         <Row fillWidth>
           <Column maxWidth={28} paddingY="24" paddingX="l" gap="20" vertical="center">
-            <Row gap="24" vertical="center">
+            <Row gap="12" vertical="center" wrap>
               <Row vertical="center" gap="16">
                 <Avatar src={person.avatar} size="s" />
                 <Text variant="label-default-s">{person.name}</Text>
@@ -54,9 +55,9 @@ export default function Post({ post, thumbnail, direction, index = 0, priority =
                 {formatDate(post.metadata.publishedAt, false)}
               </Text>
             </Row>
-            <Text variant="heading-strong-l" wrap="balance">
+            <Heading as="h3" variant="heading-strong-l" wrap="balance">
               {post.metadata.title}
-            </Text>
+            </Heading>
             {post.metadata.tag && (
               <Text variant="label-strong-s" onBackground="neutral-weak">
                 {post.metadata.tag}

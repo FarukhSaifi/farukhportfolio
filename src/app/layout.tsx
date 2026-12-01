@@ -1,4 +1,4 @@
-import type { Viewport } from "next";
+import type { Metadata, Viewport } from "next";
 
 import "@/resources/custom.css";
 import "@once-ui-system/core/css/styles.css";
@@ -8,29 +8,34 @@ import classNames from "classnames";
 
 import { Footer, Header, Providers, RouteGuard } from "@/components";
 import { ANALYTICS, APP_CONFIG } from "@/lib/constants";
-import { baseURL, dataStyle, effects, fonts, home, person, style } from "@/resources";
+import { about, baseURL, dataStyle, effects, fonts, home, person, sameAs, style } from "@/resources";
 import type { OnceUiOpacity } from "@/types";
-import { Background, Column, Flex, Meta, RevealFx, SpacingToken } from "@once-ui-system/core";
+import { Background, Column, RevealFx, Row, type SpacingToken, VisuallyHidden } from "@once-ui-system/core";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
-export async function generateMetadata() {
-  const meta = Meta.generate({
-    title: home.title,
-    description: home.description,
-    baseURL: baseURL,
-    path: home.path,
-    image: home.image,
-  });
+const VALID_GTM_ID_RE = /^GTM-[A-Z0-9]+$/;
+const VALID_GA4_ID_RE = /^G-[A-Z0-9]+$/;
 
-  if (!ANALYTICS.GOOGLE_SITE_VERIFICATION) {
-    return meta;
-  }
-
+export async function generateMetadata(): Promise<Metadata> {
   return {
-    ...meta,
-    verification: {
-      google: ANALYTICS.GOOGLE_SITE_VERIFICATION,
+    metadataBase: new URL(baseURL),
+    title: {
+      default: home.title,
+      template: `%s | ${person.name}`,
     },
+    description: home.description,
+    alternates: {
+      types: {
+        "application/rss+xml": `${baseURL}/api/rss`,
+      },
+    },
+    ...(ANALYTICS.GOOGLE_SITE_VERIFICATION
+      ? {
+          verification: {
+            google: ANALYTICS.GOOGLE_SITE_VERIFICATION,
+          },
+        }
+      : {}),
   };
 }
 
@@ -45,6 +50,36 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const gtmId = VALID_GTM_ID_RE.test(ANALYTICS.GTM_ID) ? ANALYTICS.GTM_ID : "";
+  const gaMeasurementId = VALID_GA4_ID_RE.test(ANALYTICS.GA_MEASUREMENT_ID) ? ANALYTICS.GA_MEASUREMENT_ID : "";
+  const personWebsiteSchema = JSON.stringify({
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Person",
+        "@id": `${baseURL}/#person`,
+        name: person.name,
+        url: baseURL,
+        image: `${baseURL}${person.avatar}`,
+        jobTitle: person.role,
+        address: {
+          "@type": "PostalAddress",
+          addressLocality: "New Delhi",
+          addressCountry: "IN",
+        },
+        sameAs: Object.values(sameAs).filter(Boolean),
+      },
+      {
+        "@type": "WebSite",
+        "@id": `${baseURL}/#website`,
+        url: baseURL,
+        name: `${person.name} — Portfolio & Engineering Blog`,
+        description: home.description,
+        publisher: { "@id": `${baseURL}/#person` },
+      },
+    ],
+  }).replace(/</g, "\\u003c");
+
   return (
     <html
       lang={person.locale ?? "en"}
@@ -58,47 +93,46 @@ export default async function RootLayout({
       data-surface={style.surface}
       data-transition={style.transition}
       data-scaling={style.scaling}
-      data-viz-style={dataStyle.variant}
+      data-viz-style={dataStyle.mode}
       data-scroll-behavior="smooth"
       suppressHydrationWarning
       className={classNames(fonts.heading.variable, fonts.body.variable, fonts.label.variable, fonts.code.variable)}
     >
       <head>
         <meta name="mobile-web-app-capable" content="yes" />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
-        <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
         <link rel="preconnect" href="https://i.scdn.co" />
         <link rel="dns-prefetch" href="https://i.scdn.co" />
         {/* Google Tag Manager — must be in SSR HTML <head> for GTM install detection */}
-        {APP_CONFIG.IS_PRODUCTION && ANALYTICS.GTM_ID ? (
+        {APP_CONFIG.IS_PRODUCTION && gtmId ? (
           <script
             id="gtm-base"
+            /* biome-ignore lint/security/noDangerouslySetInnerHtml: Static GTM bootstrap using regex-validated GTM ID */
             dangerouslySetInnerHTML={{
               __html: `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
 new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
 j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-})(window,document,'script','dataLayer','${ANALYTICS.GTM_ID}');`,
+})(window,document,'script','dataLayer','${gtmId}');`,
             }}
           />
         ) : null}
         {/* GA4 Google tag (gtag.js) — SSR so Tag Assistant detects a Google tag; enables window.gtag */}
-        {APP_CONFIG.IS_PRODUCTION && ANALYTICS.GA_MEASUREMENT_ID ? (
+        {APP_CONFIG.IS_PRODUCTION && gaMeasurementId ? (
           <>
-            <script async src={`https://www.googletagmanager.com/gtag/js?id=${ANALYTICS.GA_MEASUREMENT_ID}`} />
+            <script async src={`https://www.googletagmanager.com/gtag/js?id=${gaMeasurementId}`} />
             <script
               id="ga4-gtag"
+              /* biome-ignore lint/security/noDangerouslySetInnerHtml: Static GA4 init using regex-validated measurement ID */
               dangerouslySetInnerHTML={{
                 __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-gtag('js',new Date());gtag('config','${ANALYTICS.GA_MEASUREMENT_ID}',{send_page_view:false});`,
+gtag('js',new Date());gtag('config','${gaMeasurementId}',{send_page_view:false});`,
               }}
             />
           </>
         ) : null}
         <script
           id="theme-init"
+          /* biome-ignore lint/security/noDangerouslySetInnerHtml: Synchronous theme init before paint using static JSON-encoded config */
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
@@ -114,7 +148,7 @@ gtag('js',new Date());gtag('config','${ANALYTICS.GA_MEASUREMENT_ID}',{send_page_
                     surface: style.surface,
                     transition: style.transition,
                     scaling: style.scaling,
-                    "viz-style": dataStyle.variant,
+                    "viz-style": dataStyle.mode,
                   })};
                   
                   for (const [key, value] of Object.entries(config)) {
@@ -133,13 +167,19 @@ gtag('js',new Date());gtag('config','${ANALYTICS.GA_MEASUREMENT_ID}',{send_page_
             `,
           }}
         />
+        <script
+          id="person-website-schema"
+          type="application/ld+json"
+          /* biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD structured data serialized and escaped via stringifySafeJsonLd */
+          dangerouslySetInnerHTML={{ __html: personWebsiteSchema }}
+        />
       </head>
-      <body suppressHydrationWarning style={{ margin: 0, minHeight: "100dvh" }}>
+      <body suppressHydrationWarning>
         {/* Google Tag Manager (noscript) — immediately after <body> */}
-        {APP_CONFIG.IS_PRODUCTION && ANALYTICS.GTM_ID ? (
+        {APP_CONFIG.IS_PRODUCTION && gtmId ? (
           <noscript>
             <iframe
-              src={`https://www.googletagmanager.com/ns.html?id=${ANALYTICS.GTM_ID}`}
+              src={`https://www.googletagmanager.com/ns.html?id=${gtmId}`}
               height="0"
               width="0"
               style={{ display: "none", visibility: "hidden" }}
@@ -199,13 +239,16 @@ gtag('js',new Date());gtag('config','${ANALYTICS.GA_MEASUREMENT_ID}',{send_page_
                 }}
               />
             </RevealFx>
-            <Flex fillWidth minHeight="16" s={{ hide: true }} />
+            <VisuallyHidden as="a" href="#main" focusable>
+              Skip to main content
+            </VisuallyHidden>
+            <Row fillWidth minHeight="16" s={{ hide: true }} />
             <Header />
-            <Flex zIndex={0} fillWidth padding="l" className="app-main" horizontal="center" flex={1} minWidth={0}>
-              <Flex horizontal="center" fillWidth minHeight="0" minWidth={0}>
+            <Row as="main" id="main" zIndex={0} fillWidth padding="l" className="app-main" horizontal="center" flex={1}>
+              <Row horizontal="center" fillWidth minHeight="0">
                 <RouteGuard>{children}</RouteGuard>
-              </Flex>
-            </Flex>
+              </Row>
+            </Row>
             <Footer />
             <SpeedInsights />
           </Column>

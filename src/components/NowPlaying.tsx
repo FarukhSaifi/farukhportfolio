@@ -3,7 +3,7 @@
 import { usePriorityMusicNowPlaying } from "@/hooks/useMusicNowPlaying";
 import { APPLE_MUSIC_UI, DATABASE_CONFIG, NOW_PLAYING_UI, SPOTIFY_UI } from "@/lib/constants";
 import type { MusicDisplaySource } from "@/lib/interfaces";
-import { Avatar, Button, Flex, RevealFx, Spinner, Text } from "@once-ui-system/core";
+import { Avatar, Button, Column, RevealFx, Row, Spinner, Text } from "@once-ui-system/core";
 import { useState } from "react";
 import MarqueeTextCSS from "./MarqueeTextCSS";
 
@@ -29,9 +29,9 @@ export default function NowPlaying() {
 
   if (loading) {
     return (
-      <Flex gap="s" vertical="center">
+      <Row gap="s" vertical="center">
         <Spinner size="s" />
-      </Flex>
+      </Row>
     );
   }
 
@@ -43,87 +43,77 @@ export default function NowPlaying() {
   const track = payload.track;
   const showLiveBadge = Boolean(payload.isPlaying);
   const statusLabel = statusLabelFor(showLiveBadge, source);
-  const unoptimizedImage = NOW_PLAYING_UI.UNOPTIMIZED_IMAGE_HOST_MARKERS.some((marker) =>
-    track.imageUrl.includes(marker),
-  );
+  const unoptimizedImage = NOW_PLAYING_UI.UNOPTIMIZED_IMAGE_HOST_MARKERS.some((marker) => track.imageUrl.includes(marker));
   const hoverPanel = NOW_PLAYING_UI.HOVER_PANEL;
 
   return (
-    <div
-      style={{ position: "relative", display: "inline-block" }}
+    <Column
+      style={{ display: "inline-block" }}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
+      onFocus={() => setHover(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setHover(false);
+        }
+      }}
     >
-      <RevealFx translateY="12" delay={0.4} horizontal="start">
-        <Flex direction="column" gap="4" horizontal="center">
+      <RevealFx translateY="12" delay={400} horizontal="start" revealedByDefault>
+        <Column gap="4" horizontal="center">
           <Text variant="label-default-s" onBackground={showLiveBadge ? "brand-weak" : "neutral-weak"}>
             {statusLabel}
           </Text>
-          <Button
-            id={NOW_PLAYING_UI.BUTTON_ID}
-            data-border="rounded"
-            href={track.songUrl || NOW_PLAYING_UI.FALLBACK_HREF}
-            variant="secondary"
-            size="l"
-            arrowIcon
-          >
-            <Flex gap="8" vertical="center">
-              {track.imageUrl ? (
-                <Avatar
-                  style={{
-                    marginLeft: NOW_PLAYING_UI.AVATAR_MARGIN_LEFT,
-                    marginRight: NOW_PLAYING_UI.AVATAR_MARGIN_RIGHT,
-                  }}
-                  src={track.imageUrl}
-                  size="l"
-                  unoptimized={unoptimizedImage}
-                />
-              ) : null}
-              <Flex direction="column" gap="2" style={{ minWidth: 0 }}>
+          <Button id={NOW_PLAYING_UI.BUTTON_ID} data-border="rounded" href={track.songUrl || undefined} variant="secondary" size="l" arrowIcon={Boolean(track.songUrl)}>
+            <Row gap="8" vertical="center">
+              {track.imageUrl ? <Avatar marginLeft={-0.5} marginRight="8" src={track.imageUrl} size="l" unoptimized={unoptimizedImage} /> : null}
+              <Column gap="2">
                 <MarqueeTextCSS maxWidth={NOW_PLAYING_UI.MARQUEE_MAX_WIDTH_BUTTON}>{track.title}</MarqueeTextCSS>
                 {showLiveBadge && track.artist ? (
                   <Text variant="body-default-xs" onBackground="neutral-weak">
                     <MarqueeTextCSS maxWidth={NOW_PLAYING_UI.MARQUEE_MAX_WIDTH_BUTTON}>{track.artist}</MarqueeTextCSS>
                   </Text>
                 ) : null}
-              </Flex>
-            </Flex>
+              </Column>
+            </Row>
           </Button>
-        </Flex>
+        </Column>
       </RevealFx>
 
       {hover ? (
-        <div
+        <Column
+          background="surface"
+          border
+          radius="m"
+          padding="12"
           style={{
             position: "absolute",
             top: hoverPanel.TOP,
-            left: 0,
+            left: "50%",
+            transform: "translateX(-50%)",
             zIndex: hoverPanel.Z_INDEX,
-            minWidth: hoverPanel.MIN_WIDTH,
-            background: "var(--surface-background)",
-            border: "1px solid var(--neutral-alpha-weak)",
-            borderRadius: hoverPanel.BORDER_RADIUS,
+            width: "min(260px, calc(100vw - 32px))",
             boxShadow: hoverPanel.BOX_SHADOW,
-            padding: hoverPanel.PADDING,
           }}
         >
-          <Flex gap="12" vertical="center">
+          <Row gap="12" vertical="center">
             {track.imageUrl ? <Avatar src={track.imageUrl} size="l" unoptimized={unoptimizedImage} /> : null}
-            <Flex direction="column" gap="4" style={{ minWidth: 0 }}>
-              <div style={{ color: "var(--neutral-weak)", fontSize: hoverPanel.STATUS_FONT_SIZE }}>{statusLabel}</div>
-              <div style={{ color: "var(--on-background-strong)", fontWeight: hoverPanel.TITLE_FONT_WEIGHT }}>
+            <Column gap="4">
+              <Text variant="label-default-xs" onBackground="neutral-weak">
+                {statusLabel}
+              </Text>
+              <Text variant="label-strong-s" onBackground="neutral-strong">
                 <MarqueeTextCSS maxWidth={NOW_PLAYING_UI.MARQUEE_MAX_WIDTH_HOVER}>{track.title}</MarqueeTextCSS>
-              </div>
-              <div style={{ color: "var(--neutral-weak)", fontSize: hoverPanel.META_FONT_SIZE }}>
+              </Text>
+              <Text variant="body-default-xs" onBackground="neutral-weak">
                 <MarqueeTextCSS maxWidth={NOW_PLAYING_UI.MARQUEE_MAX_WIDTH_HOVER}>{track.artist}</MarqueeTextCSS>
-              </div>
-              <div style={{ color: "var(--neutral-weak)", fontSize: hoverPanel.META_FONT_SIZE }}>
+              </Text>
+              <Text variant="body-default-xs" onBackground="neutral-weak">
                 <MarqueeTextCSS maxWidth={NOW_PLAYING_UI.MARQUEE_MAX_WIDTH_HOVER}>{track.album}</MarqueeTextCSS>
-              </div>
-            </Flex>
-          </Flex>
-        </div>
+              </Text>
+            </Column>
+          </Row>
+        </Column>
       ) : null}
-    </div>
+    </Column>
   );
 }

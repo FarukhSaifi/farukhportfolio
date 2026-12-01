@@ -13,7 +13,8 @@ jobs:
   apply-patch:
     name: Apply patch and push to PR branch
     if: >
-      github.event.workflow_run.conclusion == 'success'
+      github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -64,14 +65,28 @@ jobs:
           HEAD_REF: ${{ steps.patch_meta.outputs.head_ref }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
+          case "$HEAD_REF" in
+            dependabot/*) ;;
+            *)
+              echo "Refusing to push to non-Dependabot branch: $HEAD_REF"
+              exit 1
+              ;;
+          esac
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
           git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" -b "$HEAD_REF" /tmp/pr-repo
           cd /tmp/pr-repo
-          git apply /tmp/autofix/autofix.patch || git apply --reject /tmp/autofix/autofix.patch || true
+          if ! git apply /tmp/autofix/autofix.patch; then
+            # The PR branch may have moved since the patch was built: keep whatever hunks apply.
+            echo "::warning::Patch did not apply cleanly; retrying with --reject (partial apply)"
+            git apply --reject /tmp/autofix/autofix.patch || echo "::warning::Patch was only partially applied or not applied"
+            # Never commit leftover reject files into the PR branch.
+            find . -name '*.rej' -not -path './.git/*' -delete
+          fi
           if [ -n "$(git status --porcelain)" ]; then
             git add -A
-            git commit -m "chore(deps): automated lint and dependency fixes [skip ci]"
+            git commit -m "chore(deps): automated lint and dependency fixes"
             git push origin "$HEAD_REF"
             echo "Successfully pushed automated fixes to $HEAD_REF"
           else

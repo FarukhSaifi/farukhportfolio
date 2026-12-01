@@ -1,11 +1,4 @@
 import { APPLE_MUSIC_CONFIG, ERROR_MESSAGES } from "@/lib/constants";
-import type { MusicKitGlobal } from "@/lib/interfaces";
-
-declare global {
-  interface Window {
-    MusicKit?: MusicKitGlobal;
-  }
-}
 
 function loadMusicKitScript(): Promise<void> {
   if (typeof window === "undefined") {

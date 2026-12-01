@@ -19,6 +19,7 @@ Also required for token storage (already used by Spotify):
 Admin Connect is behind password protection:
 
 - `ADMIN_EMAIL` / `ADMIN_PASSWORD`
+- `AUTH_SECRET` (recommended for signing admin session JWTs)
 
 ### Default redirect URIs (must match Google Cloud exactly)
 
@@ -102,7 +103,7 @@ For production (e.g. Vercel), set the same `YOUTUBE_MUSIC_CLIENT_ID` and `YOUTUB
 2. Open the **YouTube Music** tab (`/admin?tab=youtube-music`).
 3. Click **Connect** — you should be sent to Google, then back to `/youtube-music-success`.
 4. Admin should show connected; tokens land in the shared MongoDB collection `spotify_credentials` with `service: "youtube_music"`.
-5. Public endpoint: `GET /api/youtube-music/public-now-playing` (uses Liked Music / last-played persistence in `youtube_music_last_played`).
+5. Public endpoint: `GET /api/music/public-now-playing?service=youtube_music`. Last-played rows are stored in the shared MongoDB collection `music_last_played` with `service: "youtube_music"`. The older path `GET /api/youtube-music/public-now-playing` still works as a rewrite to that endpoint.
 
 ---
 

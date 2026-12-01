@@ -1,11 +1,14 @@
 export function formatDate(date: string, includeRelative = false) {
-  const currentDate = new Date();
+  if (!date || typeof date !== "string") return "";
 
-  if (!date.includes("T")) {
-    date = `${date}T00:00:00`;
+  const currentDate = new Date();
+  const normalized = !date.includes("T") ? `${date}T00:00:00` : date;
+  const targetDate = new Date(normalized);
+
+  if (Number.isNaN(targetDate.getTime())) {
+    return date;
   }
 
-  const targetDate = new Date(date);
   const yearsAgo = currentDate.getFullYear() - targetDate.getFullYear();
   const monthsAgo = currentDate.getMonth() - targetDate.getMonth();
   const daysAgo = currentDate.getDate() - targetDate.getDate();

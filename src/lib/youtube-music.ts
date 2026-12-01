@@ -1,6 +1,6 @@
 import { ERROR_MESSAGES, HTTP_METHODS, LOG_MESSAGES, YOUTUBE_MUSIC_CONFIG } from "@/lib/constants";
 import type { OAuthTokenRefreshResult } from "@/lib/interfaces";
-import { EnvironmentUtils, SpotifyUtils } from "@/lib/server-utils";
+import { EnvironmentUtils, SpotifyUtils } from "@/utils/server-utils";
 
 export function getYoutubeMusicClientId(): string {
   const clientId = process.env.YOUTUBE_MUSIC_CLIENT_ID?.trim();

@@ -1,7 +1,7 @@
 import { MongoClient, type MongoClientOptions } from "mongodb";
 
 import { DATABASE_CONFIG } from "./constants";
-import { EnvironmentUtils } from "./server-utils";
+import { EnvironmentUtils } from "@/utils/server-utils";
 
 declare global {
   // eslint-disable-next-line no-var
@@ -29,8 +29,16 @@ function isTransientConnectionError(error: unknown): boolean {
   return false;
 }
 
-function getConnectionOptions(): MongoClientOptions {
-  return { ...DATABASE_CONFIG.CONNECTION_OPTIONS };
+function getConnectionOptions(uri: string): MongoClientOptions {
+  const isSrv = uri.startsWith("mongodb+srv://");
+  const isLocalMongo = /^mongodb:\/\/(?:localhost|127\.0\.0\.1)(?::|\/)/i.test(uri);
+  const enforceTls = isSrv || (EnvironmentUtils.isProduction() && !isLocalMongo);
+
+  return {
+    ...DATABASE_CONFIG.CONNECTION_OPTIONS,
+    appName: "farukhportfolio",
+    ...(enforceTls ? { tls: true } : {}),
+  };
 }
 
 async function connectWithRetry(): Promise<MongoClient> {
@@ -39,10 +47,12 @@ async function connectWithRetry(): Promise<MongoClient> {
   let lastError: unknown;
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-    const client = new MongoClient(uri, getConnectionOptions());
+    const client = new MongoClient(uri, getConnectionOptions(uri));
 
     try {
       await client.connect();
+      client.once("close", resetCachedClientPromise);
+      client.once("topologyClosed", resetCachedClientPromise);
       return client;
     } catch (error) {
       lastError = error;

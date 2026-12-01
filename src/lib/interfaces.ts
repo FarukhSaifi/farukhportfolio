@@ -1,4 +1,6 @@
-import type { ComponentType } from "react";
+import type { MDX_CONTENT_PATHS } from "@/lib/constants";
+import type { IconName } from "@once-ui-system/core";
+import type { ComponentType, CSSProperties, ReactNode } from "react";
 
 export interface SimplifiedTrack {
   title: string;
@@ -159,6 +161,7 @@ export interface OAuthTokenRefreshResult {
   access_token: string;
   expires_in: number;
   token_type: string;
+  refresh_token?: string;
 }
 
 export type CookieSameSite = "lax" | "strict" | "none";
@@ -270,4 +273,400 @@ export interface AdminServiceDefinition {
   /** When false, tab is visible but connection actions stay disabled */
   enabled: boolean;
   Panel: ComponentType;
+}
+
+// Blog Types
+/** One of the `MDX_CONTENT_PATHS` directory segment lists (blog posts or work projects). */
+export type MdxContentPath = (typeof MDX_CONTENT_PATHS)[keyof typeof MDX_CONTENT_PATHS];
+
+export interface PostTeamMember {
+  name: string;
+  role: string;
+  avatar: string;
+  linkedIn: string;
+}
+
+/** Normalized frontmatter / SyncApp metadata shared by blog posts and work projects. */
+export interface PostMetadata {
+  title: string;
+  subtitle?: string;
+  publishedAt: string;
+  summary: string;
+  image?: string;
+  images: string[];
+  tag?: string;
+  team: PostTeamMember[];
+  link?: string;
+}
+
+/** List row: metadata only. Post bodies are loaded on the post page. */
+export interface BlogPostSummary {
+  metadata: PostMetadata;
+  slug: string;
+  source: "local" | "syncapp";
+}
+
+export interface BlogPost extends BlogPostSummary {
+  content: string;
+}
+
+/** Post shape returned by the SyncApp API. */
+export interface SyncAppPost {
+  title: string;
+  slug: string;
+  status?: string;
+  content_markdown?: string;
+  tags?: string[];
+  cover_image?: string;
+  meta_description?: string;
+  createdAt?: string | Date;
+  created_at?: string | Date;
+  is_published_anywhere?: boolean;
+}
+
+export interface SyncAppListResponse {
+  success: boolean;
+  data: SyncAppPost[];
+  pagination?: { totalPages: number };
+}
+
+export interface SyncAppCachedToken {
+  token: string;
+  expiresAt: number;
+}
+
+export interface BlogPostCardProps {
+  post: BlogPostSummary;
+  thumbnail: boolean;
+  direction?: "row" | "column";
+  index?: number;
+  priority?: boolean;
+}
+
+export interface BlogPostsProps {
+  range?: [number] | [number, number];
+  columns?: "1" | "2" | "3";
+  thumbnail?: boolean;
+  direction?: "row" | "column";
+  exclude?: string[];
+}
+
+export type BlogPostContentProps = Pick<BlogPost, "content" | "source">;
+
+export interface MermaidDiagramProps {
+  chart: string;
+}
+
+export type MermaidRenderTask<T> = () => Promise<T>;
+
+export interface ShareSectionProps {
+  title: string;
+  url: string;
+}
+
+/** Props for the lazy-loaded blog/card media wrapper (`LazyMedia`). */
+export interface LazyMediaProps {
+  src: string;
+  alt: string;
+  priority?: boolean;
+  sizes?: string;
+  aspectRatio?: string;
+  rootMargin?: string;
+}
+
+export interface SocialSharePlatform {
+  name: string;
+  icon: IconName;
+  label: string;
+  generateUrl: (title: string, url: string) => string;
+}
+
+// Rate Limiting & Auth
+export interface RateLimitBucket {
+  count: number;
+  resetAt: number;
+}
+
+/** Result of a fixed-window rate-limit check (shared store or in-memory fallback). */
+export type RateLimitResult = { allowed: true } | { allowed: false; retryAfterSeconds: number };
+
+/** Minimal shape of a MongoDB driver error, used to read its numeric `code`. */
+export interface MongoErrorLike {
+  code?: unknown;
+}
+
+/** MongoDB document in the `rate_limits` collection (`_id` is `scope:clientKey`). */
+export interface SharedRateLimitDocument {
+  _id: string;
+  count: number;
+  resetAt: Date;
+  expiresAt: Date;
+}
+
+// Toast Notifications
+export type ToastType = "success" | "error" | "warning" | "info";
+
+export interface Toast {
+  id: string;
+  type: ToastType;
+  title: string;
+  message?: string;
+  duration?: number;
+  action?: {
+    label: string;
+    onClick: () => void;
+  };
+}
+
+export interface ToastProps {
+  toast: Toast;
+  onRemove: (id: string) => void;
+}
+
+// SEO Metadata
+export interface PageMetadataOptions {
+  title: string;
+  description: string;
+  path: string;
+  image: string;
+  type?: "website" | "article";
+  publishedTime?: string;
+  author?: {
+    name: string;
+    url?: string;
+  };
+  keywords?: string[];
+}
+
+// Component Props
+export interface ProjectsProps {
+  range?: [number, number?];
+  exclude?: string[];
+}
+
+export interface TableOfContentsProps {
+  structure: {
+    title: string;
+    display: boolean;
+    items: string[];
+  }[];
+  about: {
+    tableOfContent: {
+      display: boolean;
+      subItems: boolean;
+    };
+  };
+}
+
+export interface RouteGuardProps {
+  children: ReactNode;
+}
+
+export interface ProjectCardProps {
+  href: string;
+  priority?: boolean;
+  images: string[];
+  title: string;
+  content: string;
+  description: string;
+  link: string;
+  index?: number;
+}
+
+export interface MarqueeTextCSSProps {
+  children: string;
+  maxWidth?: number;
+  speed?: number;
+  pauseOnHover?: boolean;
+  className?: string;
+  style?: CSSProperties;
+}
+
+// Content Page Configurations
+/**
+ * Base interface for page configuration with common properties.
+ */
+export interface BasePageConfig {
+  /** Route path for the page (e.g. "/about", "/blog") */
+  path: `/${string}`;
+  /** Label for navigation or display */
+  label: string;
+  /** Title of the page */
+  title: string;
+  /** Description for SEO and metadata */
+  description: string;
+  /** OG Image should be put inside `public/images` folder */
+  image?: `/images/${string}` | string;
+}
+
+/**
+ * Home page configuration.
+ */
+export interface Home extends BasePageConfig {
+  /** The image to be displayed in metadata
+   *
+   * The image needs to be put inside `/public/images/` directory
+   */
+  image: `/images/${string}` | string;
+  /** The headline of the home page */
+  headline: ReactNode;
+  /** Featured badge, which appears above the headline */
+  featured: {
+    display: boolean;
+    title: ReactNode;
+    href: string;
+  };
+  /** The sub text which appears below the headline */
+  subline: ReactNode;
+}
+
+/**
+ * About page configuration.
+ * @description Configuration for the About page, including sections for table of contents, avatar, calendar, introduction, work experience, studies, and technical skills.
+ */
+export interface About extends BasePageConfig {
+  /** Table of contents configuration */
+  tableOfContent: {
+    /** Whether to display the table of contents */
+    display: boolean;
+    /** Whether to show sub-items in the table of contents */
+    subItems: boolean;
+  };
+  /** Avatar section configuration */
+  avatar: {
+    /** Whether to display the avatar */
+    display: boolean;
+  };
+  /** Calendar section configuration */
+  calendar: {
+    /** Whether to display the calendar */
+    display: boolean;
+    /** Link to the calendar */
+    link: string;
+  };
+  /** Introduction section */
+  intro: {
+    /** Whether to display the introduction */
+    display: boolean;
+    /** Title of the introduction section */
+    title: string;
+    /** Description of the introduction section */
+    description: ReactNode;
+  };
+  /** Work experience section */
+  work: {
+    /** Whether to display work experience */
+    display: boolean;
+    /** Title for the work experience section */
+    title: string;
+    /** List of work experiences */
+    experiences: Array<{
+      /** Company name */
+      company: string;
+      /** Timeframe of employment */
+      timeframe: string;
+      /** Role or job title */
+      role: string;
+      /** Achievements at the company */
+      achievements: ReactNode[];
+      /** Images related to the experience */
+      images?: Array<{
+        /** Image source path */
+        src: string;
+        /** Image alt text */
+        alt: string;
+        /** Image width ratio */
+        width: number;
+        /** Image height ratio */
+        height: number;
+      }>;
+    }>;
+  };
+  /** Studies/education section */
+  studies: {
+    /** Whether to display studies section */
+    display: boolean;
+    /** Title for the studies section */
+    title: string;
+    /** List of institutions attended */
+    institutions: Array<{
+      /** Institution name */
+      name: string;
+      /** Description of studies */
+      description: ReactNode;
+    }>;
+  };
+  /** Technical skills section */
+  technical: {
+    /** Whether to display technical skills section */
+    display: boolean;
+    /** Title for the technical skills section */
+    title: string;
+    /** List of technical skills */
+    skills: Array<{
+      /** Skill title */
+      title: string;
+      /** Skill description */
+      description?: ReactNode;
+      /** Skill tags */
+      tags?: Array<{
+        name: string;
+        icon?: IconName;
+      }>;
+      /** Images related to the skill */
+      images?: Array<{
+        /** Image source path */
+        src: string;
+        /** Image alt text */
+        alt: string;
+        /** Image width ratio */
+        width: number;
+        /** Image height ratio */
+        height: number;
+      }>;
+    }>;
+  };
+}
+
+/**
+ * Blog page configuration.
+ * @description Configuration for the Blog page, including metadata and navigation label.
+ */
+export interface Blog extends BasePageConfig {}
+
+/**
+ * Work/projects page configuration.
+ * @description Configuration for the Work/Projects page, including metadata and navigation label.
+ */
+export interface Work extends BasePageConfig {}
+
+/**
+ * Gallery page configuration.
+ * @description Configuration for the Gallery page, including metadata, navigation label, and image list.
+ */
+export interface Gallery extends BasePageConfig {
+  /** List of images in the gallery */
+  images: Array<{
+    /** Image source path */
+    src: string;
+    /** Image alt text */
+    alt: string;
+    /** Image orientation */
+    orientation: "horizontal" | "vertical";
+  }>;
+}
+
+// Global & Module Augmentations
+declare global {
+  interface Window {
+    gtag?: (...args: unknown[]) => void;
+    dataLayer?: Record<string, unknown>[];
+    MusicKit?: MusicKitGlobal;
+  }
+}
+
+declare module "@once-ui-system/core" {
+  interface IconLibraryOverrides {
+    [key: string]: true;
+  }
 }

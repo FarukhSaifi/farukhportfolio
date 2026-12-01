@@ -1,169 +1,62 @@
 import { BLOG_CONFIG, MDX_CONTENT_PATHS } from "@/lib/constants";
-import { getPosts, type PostMetadata } from "@/lib/mdx";
+import type { BlogPost, BlogPostSummary, SyncAppListResponse, SyncAppPost } from "@/lib/interfaces";
+import { getPosts } from "@/lib/mdx";
+import { isPublishedPost, mergePosts, syncAppFailed, toSummary } from "@/utils/utils";
 import { cache } from "react";
 
 import { syncAppFetch } from "./syncapp-client";
 
-export type BlogPost = {
-  metadata: PostMetadata;
-  slug: string;
-  content: string;
-  source: "local" | "syncapp";
-};
-
-/** Lightweight post shape for list / lazy-load API responses (no MDX body). */
-export type BlogPostListItem = Omit<BlogPost, "content"> & { content?: string };
-
-export type BlogPostsPage = {
-  posts: BlogPostListItem[];
-  total: number;
-  hasMore: boolean;
-  offset: number;
-};
-
-interface SyncAppPost {
-  title: string;
-  slug: string;
-  status?: string;
-  content_markdown?: string;
-  tags?: string[];
-  cover_image?: string;
-  meta_description?: string;
-  createdAt?: string;
-  created_at?: string;
-  is_published_anywhere?: boolean;
-}
-
-interface SyncAppListResponse {
-  success: boolean;
-  data: SyncAppPost[];
-  pagination?: { totalPages: number };
-}
-
-const { PUBLISHED_STATUS, SUMMARY_MAX_LENGTH, SYNCAPP_PAGE_LIMIT } = BLOG_CONFIG;
-
-function extractSummary(content: string): string {
-  const plain = content
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/[#*`_~[\]()]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  if (plain.length <= SUMMARY_MAX_LENGTH) return plain;
-  return `${plain.slice(0, SUMMARY_MAX_LENGTH - 3)}...`;
-}
-
-function mapSyncAppPost(post: SyncAppPost): BlogPost {
-  const content = post.content_markdown || "";
-  const publishedRaw = post.createdAt || post.created_at || new Date().toISOString();
-  const publishedAt = new Date(publishedRaw);
-  const publishedDate = Number.isNaN(publishedAt.getTime())
-    ? new Date().toISOString().split("T")[0]
-    : publishedAt.toISOString().split("T")[0];
-
-  return {
-    slug: post.slug,
-    content,
-    source: "syncapp",
-    metadata: {
-      title: post.title,
-      publishedAt: publishedDate,
-      summary: post.meta_description?.trim() || extractSummary(content),
-      image: post.cover_image || "",
-      images: post.cover_image ? [post.cover_image] : [],
-      tag: post.tags?.[0] || "",
-      team: [],
-    },
-  };
-}
-
-function isPublishedPost(post: SyncAppPost): boolean {
-  if (post.is_published_anywhere) return true;
-  if (!post.status) return true;
-  return post.status.toLowerCase() === PUBLISHED_STATUS;
-}
+const { PUBLISHED_STATUS, SYNCAPP_PAGE_LIMIT, SYNCAPP_MAX_PAGES } = BLOG_CONFIG;
 
 async function fetchSyncAppPostBySlug(slug: string): Promise<BlogPost | null> {
-  try {
-    const res = await syncAppFetch(`/posts/slug/${encodeURIComponent(slug)}`);
+  const res = await syncAppFetch(`/posts/slug/${encodeURIComponent(slug)}`);
 
-    if (!res.ok) return null;
+  if (res.status === 404) return null;
+  if (!res.ok) throw syncAppFailed(`post "${slug}"`, res.status);
 
-    const json = (await res.json()) as { success?: boolean; data?: SyncAppPost };
-    if (!json.success || !json.data || !isPublishedPost(json.data)) return null;
+  const json = (await res.json()) as { success?: boolean; data?: SyncAppPost };
+  if (!json.success || !json.data || !isPublishedPost(json.data)) return null;
 
-    return mapSyncAppPost(json.data);
-  } catch (error) {
-    console.warn(`Failed to fetch SyncApp post "${slug}":`, error);
-    return null;
-  }
+  return { ...toSummary(json.data), content: json.data.content_markdown || "" };
 }
 
-async function fetchAllSyncAppPosts(): Promise<BlogPost[]> {
-  const posts: SyncAppPost[] = [];
-  let page = 1;
-  let totalPages = 1;
+async function fetchSyncAppPage(page: number): Promise<{ posts: SyncAppPost[]; totalPages: number }> {
+  const res = await syncAppFetch(`/posts?page=${page}&limit=${SYNCAPP_PAGE_LIMIT}&status=${PUBLISHED_STATUS}`);
+  if (!res.ok) throw syncAppFailed(`posts list (page ${page})`, res.status);
 
-  try {
-    do {
-      const res = await syncAppFetch(`/posts?page=${page}&limit=${SYNCAPP_PAGE_LIMIT}&status=${PUBLISHED_STATUS}`);
-
-      if (!res.ok) {
-        console.warn(`SyncApp posts list failed (page ${page}): ${res.status}`);
-        break;
-      }
-
-      const json = (await res.json()) as SyncAppListResponse;
-      const pagePosts = (json.data || []).filter(isPublishedPost);
-      posts.push(...pagePosts);
-
-      const reportedTotalPages = json.pagination?.totalPages;
-      totalPages = reportedTotalPages && reportedTotalPages > 0 ? reportedTotalPages : page;
-      page += 1;
-    } while (page <= totalPages);
-  } catch (error) {
-    console.warn("Failed to fetch SyncApp posts:", error);
-    return [];
-  }
-
-  return posts.map(mapSyncAppPost);
-}
-
-function toListItem(post: BlogPost): BlogPostListItem {
-  const { content: _content, ...rest } = post;
-  return rest;
-}
-
-export async function getBlogPostsPaginated(offset: number, limit: number): Promise<BlogPostsPage> {
-  const all = await getBlogPosts();
-  const safeOffset = Math.max(0, offset);
-  const safeLimit = Math.max(1, limit);
+  const json = (await res.json()) as SyncAppListResponse;
+  const reportedTotalPages = json.pagination?.totalPages;
+  const totalPages =
+    reportedTotalPages && reportedTotalPages > 0 ? Math.min(reportedTotalPages, SYNCAPP_MAX_PAGES) : 1;
 
   return {
-    posts: all.slice(safeOffset, safeOffset + safeLimit).map(toListItem),
-    total: all.length,
-    hasMore: safeOffset + safeLimit < all.length,
-    offset: safeOffset,
+    posts: (json.data || []).filter(isPublishedPost),
+    totalPages,
   };
 }
 
-export const getBlogPosts = cache(async (): Promise<BlogPost[]> => {
-  const [syncAppPosts, localPosts] = await Promise.all([
-    fetchAllSyncAppPosts(),
-    Promise.resolve(
-      getPosts(MDX_CONTENT_PATHS.BLOG).map((post) => ({
-        ...post,
-        source: "local" as const,
-      })),
-    ),
-  ]);
+/** Published SyncApp posts, summaries only. A failed request throws so ISR keeps the last good page. */
+async function fetchAllSyncAppPosts(): Promise<BlogPostSummary[]> {
+  const first = await fetchSyncAppPage(1);
+  const rest =
+    first.totalPages > 1
+      ? await Promise.all(Array.from({ length: first.totalPages - 1 }, (_, index) => fetchSyncAppPage(index + 2)))
+      : [];
 
-  const syncAppSlugs = new Set(syncAppPosts.map((post) => post.slug));
-  const localOnly = localPosts.filter((post) => !syncAppSlugs.has(post.slug));
+  return [first, ...rest].flatMap((page) => page.posts).map(toSummary);
+}
 
-  return [...syncAppPosts, ...localOnly].sort(
-    (a, b) => new Date(b.metadata.publishedAt).getTime() - new Date(a.metadata.publishedAt).getTime(),
-  );
+function localSummaries(): BlogPostSummary[] {
+  return getPosts(MDX_CONTENT_PATHS.BLOG).map(({ metadata, slug }) => ({
+    metadata,
+    slug,
+    source: "local",
+  }));
+}
+
+export const getBlogPosts = cache(async (): Promise<BlogPostSummary[]> => {
+  const [syncAppPosts, localPosts] = await Promise.all([fetchAllSyncAppPosts(), Promise.resolve(localSummaries())]);
+  return mergePosts(syncAppPosts, localPosts);
 });
 
 export const getBlogPostBySlug = cache(async (slug: string): Promise<BlogPost | null> => {

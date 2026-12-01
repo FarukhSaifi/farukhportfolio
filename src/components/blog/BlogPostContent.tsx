@@ -1,10 +1,8 @@
 import { CustomMDX } from "@/components/mdx";
-import { isHtmlBlogContent } from "@/lib/blog-content-format";
-import type { BlogPost } from "@/lib/blog-posts";
+import { isHtmlBlogContent } from "@/utils/utils";
+import type { BlogPostContentProps } from "@/lib/interfaces";
 
 import { SyncAppHtmlContent } from "./SyncAppHtmlContent";
-
-type BlogPostContentProps = Pick<BlogPost, "content" | "source">;
 
 export function BlogPostContent({ post }: { post: BlogPostContentProps }) {
   const isHtml = isHtmlBlogContent(post.content ?? "");

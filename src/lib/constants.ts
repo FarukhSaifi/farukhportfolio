@@ -2,7 +2,193 @@
  * App-wide constants. Prefer `@/lib/constants`.
  */
 
-export { BLOG_CONFIG, MDX_CONTENT_PATHS } from "./constants/blog";
+import type { SocialSharePlatform } from "@/lib/interfaces";
+
+// --- blog ---
+/** Local MDX directories relative to project root (passed to getPosts). */
+export const MDX_CONTENT_PATHS = {
+  BLOG: ["src", "app", "blog", "posts"],
+  WORK: ["src", "app", "work", "projects"],
+} as const;
+
+export const BLOG_CONFIG = {
+  PUBLISHED_STATUS: "published",
+  SUMMARY_MAX_LENGTH: 160,
+  SYNCAPP_PAGE_LIMIT: 50,
+  /** Upper bound on SyncApp list pages fetched per build/revalidation. */
+  SYNCAPP_MAX_PAGES: 20,
+  SOURCE_LOCAL: "local",
+  SOURCE_SYNCAPP: "syncapp",
+  ELLIPSIS: "...",
+  /** Fenced code blocks, stripped when building a plain-text summary */
+  FENCED_CODE_PATTERN: /```[\s\S]*?```/g,
+  /** Markdown punctuation removed from summaries */
+  MARKDOWN_SYNTAX_PATTERN: /[#*`_~[\]()]/g,
+  WHITESPACE_PATTERN: /\s+/g,
+  /** Content that starts with an autolink or mailto link is not HTML */
+  HTML_AUTOLINK_PATTERN: /^<(?:https?:\/\/|mailto:)/i,
+  INTERSECTION_ROOT_MARGIN: "200px",
+} as const;
+
+/** SyncApp post bodies that start with one of these HTML block tags are treated as HTML, not Markdown/MDX. */
+export const HTML_BLOCK_TAG_PATTERN =
+  /^(?:<!doctype\b|<!--[\s\S]*?-->\s*<|<(?:h[1-6]|p|div|section|article|header|main|ul|ol|blockquote|pre|table|figure|hr)\b[^>]*>)/i;
+
+/** Tags kept when rendering SyncApp HTML; everything else is dropped. */
+export const SYNCAPP_ALLOWED_HTML_TAGS: ReadonlySet<string> = new Set([
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "p",
+  "br",
+  "hr",
+  "strong",
+  "b",
+  "em",
+  "i",
+  "u",
+  "s",
+  "del",
+  "mark",
+  "small",
+  "sub",
+  "sup",
+  "blockquote",
+  "pre",
+  "code",
+  "ul",
+  "ol",
+  "li",
+  "a",
+  "img",
+  "div",
+  "span",
+  "table",
+  "thead",
+  "tbody",
+  "tr",
+  "th",
+  "td",
+  "figure",
+  "figcaption",
+  "details",
+  "summary",
+]);
+
+/** Share-button targets keyed by `socialSharing.platforms` keys in `once-ui.config.ts`. */
+export const SOCIAL_SHARE_PLATFORMS: Record<string, SocialSharePlatform> = {
+  x: {
+    name: "x",
+    icon: "twitter",
+    label: "X",
+    generateUrl: (title, url) =>
+      `https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`,
+  },
+  linkedin: {
+    name: "linkedin",
+    icon: "linkedin",
+    label: "LinkedIn",
+    generateUrl: (_title, url) =>
+      `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`,
+  },
+  facebook: {
+    name: "facebook",
+    icon: "facebook",
+    label: "Facebook",
+    generateUrl: (_title, url) =>
+      `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`,
+  },
+  pinterest: {
+    name: "pinterest",
+    icon: "pinterest",
+    label: "Pinterest",
+    generateUrl: (title, url) =>
+      `https://pinterest.com/pin/create/button/?url=${encodeURIComponent(url)}&description=${encodeURIComponent(title)}`,
+  },
+  whatsapp: {
+    name: "whatsapp",
+    icon: "whatsapp",
+    label: "WhatsApp",
+    generateUrl: (title, url) => `https://wa.me/?text=${encodeURIComponent(`${title} ${url}`)}`,
+  },
+  reddit: {
+    name: "reddit",
+    icon: "reddit",
+    label: "Reddit",
+    generateUrl: (title, url) =>
+      `https://reddit.com/submit?url=${encodeURIComponent(url)}&title=${encodeURIComponent(title)}`,
+  },
+  telegram: {
+    name: "telegram",
+    icon: "telegram",
+    label: "Telegram",
+    generateUrl: (title, url) =>
+      `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(title)}`,
+  },
+  email: {
+    name: "email",
+    icon: "email",
+    label: "Email",
+    generateUrl: (title, url) =>
+      `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(`Check out this post: ${url}`)}`,
+  },
+};
+
+/** Fenced code language that should render as a diagram (Dev.to / SyncApp / MDX). */
+export const MERMAID_LANGUAGE = "mermaid";
+
+export const MERMAID_CONFIG = {
+  SECURITY_LEVEL: "strict",
+  THEME_DARK: "dark",
+  THEME_LIGHT: "default",
+  /** Fail closed if dynamic import / render never settles (e.g. blocked /_next chunks). */
+  RENDER_TIMEOUT_MS: 15_000,
+  /**
+   * Shape-delimiter chars that must be quoted inside node labels
+   * (e.g. `D[Tracking Server (Blocked)]` → `D["Tracking Server (Blocked)"]`).
+   */
+  LABEL_RESERVED_CHARS: /[()[\]{}]/,
+  /** Escape used for a `"` inside a quoted Mermaid label */
+  QUOTE_ESCAPE: "#quot;",
+  QUOTE_PATTERN: /"/g,
+  /** Leading and trailing newlines around a chart source */
+  EDGE_NEWLINES_PATTERN: /^\n+|\n+$/g,
+  /** `subgraph Title` lines (multiline) whose title is not already quoted */
+  SUBGRAPH_LINE_PATTERN: /^(\s*subgraph\s+)(?!["'])([^\n]+)$/gm,
+  /** Titles that need no quoting (word chars, dots, dashes) */
+  SUBGRAPH_PLAIN_TITLE_PATTERN: /^[\w.-]+$/,
+  /** `id [Title]` subgraph forms, left untouched */
+  SUBGRAPH_EXPLICIT_ID_PATTERN: /^\S+\s*\[/,
+  /** Node shapes whose labels are quoted when they contain reserved chars */
+  SQUARE_NODE_PATTERN: /\b([A-Za-z][\w-]*)\[(?!")([^\]\n]*)\]/g,
+  ROUND_NODE_PATTERN: /\b([A-Za-z][\w-]*)\((?!")([^)\n]*)\)/g,
+  DIAMOND_NODE_PATTERN: /\b([A-Za-z][\w-]*)\{(?!")([^}\n]*)\}/g,
+  /** Color scheme names derived from the page theme */
+  COLOR_SCHEME: {
+    DARK: "dark",
+    LIGHT: "light",
+  },
+  /** Attribute on `<html>` that holds the active theme */
+  THEME_DOM_ATTRIBUTE: "data-theme",
+} as const;
+
+export const MERMAID_MESSAGES = {
+  RENDER_FAILED: "Unable to render Mermaid diagram.",
+  LOADING: "Loading diagram…",
+  EMPTY_CHART: "Diagram source is empty.",
+} as const;
+
+// --- syncapp ---
+export const SYNCAPP_CONFIG = {
+  PRODUCTION_API_BASE: "https://sync-app-server.vercel.app/api",
+  /** JWT default is 7d; refresh cache slightly earlier. */
+  TOKEN_CACHE_MS: 6 * 24 * 60 * 60 * 1000,
+  FETCH_REVALIDATE_SECONDS: 300,
+  FETCH_TIMEOUT_MS: 8000,
+} as const;
 
 // --- routes ---
 // App route paths (for href, redirects, route checks)
@@ -35,9 +221,6 @@ export const API_ENDPOINTS = {
     LOGOUT: "/api/logout",
   },
   OG_GENERATE: "/api/og/generate",
-  BLOG: {
-    POSTS: "/api/blog/posts",
-  },
 } as const;
 
 /** Unified music API service query / body key (?service=spotify) */
@@ -68,8 +251,30 @@ export const NETWORK = {
   HTTP_PREFIX: "http://",
   DEFAULT_DEV_PORT: "3000",
   X_FORWARDED_FOR: "x-forwarded-for",
+  X_REAL_IP: "x-real-ip",
   UNKNOWN_CLIENT: "unknown",
   RETRY_AFTER: "Retry-After",
+} as const;
+
+/** Hire / consult CTA copy shared by work + blog detail pages. */
+export const HIRE_CONSULT_CTA = {
+  SECTION_ID: "hire-consult",
+  SECTION_NAME: "Hire / consult",
+  HEADING: "Let's build something together",
+  DESCRIPTION:
+    "Need a Senior React/Next.js Engineer or Consultant for your product? Book a call or email me.",
+  PRIMARY_LABEL: "Schedule a call",
+  PRIMARY_CTA_ID: "hire-schedule-call",
+  SECONDARY_LABEL: "Email me",
+  SECONDARY_CTA_ID: "hire-email",
+} as const;
+
+/** Private-route metadata titles (noindex layouts). */
+export const PRIVATE_ROUTE_TITLES = {
+  ADMIN: "Admin",
+  SPOTIFY_AUTH: "Spotify Auth",
+  SPOTIFY_SUCCESS: "Spotify Success",
+  YOUTUBE_MUSIC_SUCCESS: "YouTube Music Success",
 } as const;
 
 /** OAuth token exchange auth modes for shared music lifecycle handlers */
@@ -79,6 +284,19 @@ export const OAUTH_TOKEN_AUTH = {
 } as const;
 
 /** In-memory rate limit for public now-playing endpoints */
+/** Shared (MongoDB-backed) rate limits for serverless routes that must survive across instances. */
+export const SHARED_RATE_LIMIT_CONFIG = {
+  TTL_INDEX_NAME: "rate_limits_expires_at_ttl",
+  MONGO_DUPLICATE_KEY_CODE: 11000,
+  MS_PER_SECOND: 1000,
+  IN_MEMORY_CLEANUP_THRESHOLD: 2000,
+  SCOPES: {
+    AUTH: "auth",
+    NEWSLETTER: "newsletter",
+    PUBLIC_NOW_PLAYING: "public-now-playing",
+  },
+} as const;
+
 export const PUBLIC_NOW_PLAYING_RATE_LIMIT = {
   WINDOW_MS: 60_000,
   MAX_PER_WINDOW: 90,
@@ -92,6 +310,22 @@ export const AUTH_CONFIG = {
   SESSION_MAX_AGE: 86400, // 24 hours
   COOKIE_PATH: "/",
   SAME_SITE: "lax",
+  /** Every auth and OAuth cookie is marked Secure (HTTPS + loopback safe). */
+  SECURE_COOKIE: true,
+} as const;
+
+// Admin session JWT (HS256) parameters. The salt is a public domain separator, not a secret.
+export const ADMIN_SESSION_CONFIG = {
+  JWT_ALGORITHM: "HS256",
+  JWT_ISSUER: "farukhportfolio",
+  JWT_AUDIENCE: "admin",
+  JWT_KEY_SALT: "farukhportfolio-admin-jwt-hs256-v1",
+  SIGNING_KEY_BYTES: 32,
+  DEFAULT_NAME: "Admin User",
+  ADMIN_ROLE: "admin",
+  HASH_ALGORITHM: "sha256",
+  LOOPBACK_HOSTS: ["localhost", "127.0.0.1"],
+  TRAILING_SLASH_PATTERN: /\/$/,
 } as const;
 
 // Shared HTTP method strings used by Spotify API routes
@@ -112,8 +346,9 @@ export const HTTP_STATUS = {
   NOT_FOUND: 404,
   METHOD_NOT_ALLOWED: 405,
   TOO_MANY_REQUESTS: 429,
-  SERVICE_UNAVAILABLE: 503,
   INTERNAL_SERVER_ERROR: 500,
+  BAD_GATEWAY: 502,
+  SERVICE_UNAVAILABLE: 503,
 } as const;
 /** Shared OAuth HTTP auth helpers for music lifecycle handlers */
 export const OAUTH_CONFIG = {
@@ -158,6 +393,8 @@ export const DATABASE_CONFIG = {
     YOUTUBE_MUSIC_CREDENTIALS_LEGACY: "youtube_music_credentials",
     /** Shared last-played metadata for all music services (keyed by `service`). */
     MUSIC_LAST_PLAYED: "music_last_played",
+    /** Shared fixed-window request counters (TTL-expired via `expiresAt`). */
+    RATE_LIMITS: "rate_limits",
   },
   /**
    * About last-played window when not currently listening.
@@ -188,7 +425,7 @@ export const NOW_PLAYING_UI = {
   UNOPTIMIZED_IMAGE_HOST_MARKERS: ["ytimg.com", "ggpht.com", "mzstatic.com"] as const,
   MARQUEE_MAX_WIDTH_BUTTON: 180,
   MARQUEE_MAX_WIDTH_HOVER: 200,
-  BUTTON_ID: "about",
+  BUTTON_ID: "now-playing-link",
   FALLBACK_HREF: "#",
   AVATAR_MARGIN_LEFT: "-1.5rem",
   AVATAR_MARGIN_RIGHT: "0.25rem",
@@ -215,7 +452,7 @@ export const SPOTIFY_CONFIG = {
   /** Include podcasts; without this Spotify often returns item: null for episodes */
   CURRENTLY_PLAYING_ADDITIONAL_TYPES: "track,episode",
   REDIRECT_URI: {
-    PRODUCTION: `${process.env.NEXT_PUBLIC_BASE_URL}/spotify-success`,
+    PRODUCTION: `${(process.env.NEXT_PUBLIC_BASE_URL || "https://farukh.me").replace(/\/$/, "")}/spotify-success`,
     // Spotify rejects `localhost` — use loopback IP (http allowed only for 127.0.0.1 / ::1)
     // Register this exact URI in the Spotify Developer Dashboard redirect settings.
     DEVELOPMENT: "http://127.0.0.1:3000/spotify-success",
@@ -247,7 +484,7 @@ export const SPOTIFY_CONFIG = {
     SET_COOKIE: "Set-Cookie",
   },
   COOKIE: {
-    PATH: "/",
+    PATH: "/api/music",
     SAME_SITE: "lax",
   },
   QUERY: {
@@ -277,6 +514,16 @@ export const SPOTIFY_CONFIG = {
   },
   UNKNOWN_TRACK: "Unknown track",
   UNKNOWN_ARTIST: "Unknown artist",
+  UNKNOWN_EPISODE: "Unknown episode",
+  PODCAST_FALLBACK_ARTIST: "Podcast",
+  /** Joins multiple artist names on a Spotify track */
+  ARTIST_SEPARATOR: ", ",
+  /** Spotify `item.type` value for podcast episodes */
+  ITEM_TYPE_EPISODE: "episode",
+  /** Timeout for the Spotify token refresh request (ms) */
+  TOKEN_REFRESH_TIMEOUT_MS: 8000,
+  /** Refresh the access token this many minutes before it expires */
+  TOKEN_EXPIRY_BUFFER_MINUTES: 5,
 } as const;
 
 /** Google OAuth for YouTube Music admin connect (no official live / history Data API) */
@@ -285,7 +532,7 @@ export const YOUTUBE_MUSIC_CONFIG = {
   TOKEN_URL: "https://oauth2.googleapis.com/token",
   SCOPES: ["https://www.googleapis.com/auth/youtube.readonly"],
   REDIRECT_URI: {
-    PRODUCTION: `${process.env.NEXT_PUBLIC_BASE_URL}/youtube-music-success`,
+    PRODUCTION: `${(process.env.NEXT_PUBLIC_BASE_URL || "https://farukh.me").replace(/\/$/, "")}/youtube-music-success`,
     // PKCE cookies are host-bound — use loopback IP locally (same pattern as Spotify)
     DEVELOPMENT: "http://127.0.0.1:3000/youtube-music-success",
   },
@@ -315,7 +562,7 @@ export const YOUTUBE_MUSIC_CONFIG = {
     SET_COOKIE: "Set-Cookie",
   },
   COOKIE: {
-    PATH: "/",
+    PATH: "/api/music",
     SAME_SITE: "lax" as const,
   },
   QUERY: {
@@ -442,7 +689,8 @@ export const SPOTIFY_UI = {
   TRY_AGAIN: "Try Again 🔄",
   GO_TO_HOME: "Go to Home",
   SUCCESS_TITLE: "🎉 Spotify Connected!",
-  TOKENS_SAVED_MESSAGE: "Your tokens have been saved to the database and are now publicly accessible.",
+  TOKENS_SAVED_MESSAGE:
+    "Your tokens have been saved to the database and are now publicly accessible.",
   // Auth page
   AUTH_LOADING: "🔄 Loading...",
   AUTH_PLEASE_WAIT: "Please wait...",
@@ -487,6 +735,8 @@ export const ERROR_MESSAGES = {
     NO_CODE_RECEIVED: "No authorization code received from Spotify. Please try again.",
     API_ERROR: "Failed to fetch Spotify data. Please try again.",
     TOKEN_EXPIRED: "Spotify token expired. Please reconnect.",
+    CLIENT_ID_REQUIRED: "SPOTIFY_CLIENT_ID environment variable is required",
+    CLIENT_SECRET_REQUIRED: "SPOTIFY_CLIENT_SECRET environment variable is required",
     ADMIN_REQUIRED: "Admin login required before connecting Spotify",
     ADMIN_REQUIRED_SHORT: "Admin login required",
     NO_ACTIVE_TOKEN: "No active Spotify token found",
@@ -499,7 +749,8 @@ export const ERROR_MESSAGES = {
     TOKEN_EXCHANGE_FAILED_PREFIX: "Failed to exchange the authorization code: ",
     INVALID_TOKEN_RESPONSE: "Invalid token response from Spotify",
     SAVE_FAILED: "Failed to save Spotify token",
-    SAVE_VIA_CLIENT_REMOVED: "Client token save is no longer supported. Connect via OAuth; use DELETE to disconnect.",
+    SAVE_VIA_CLIENT_REMOVED:
+      "Client token save is no longer supported. Connect via OAuth; use DELETE to disconnect.",
     DISCONNECT_FAILED: "Failed to disconnect Spotify",
     REFRESH_FAILED: "Failed to refresh token",
     PERSIST_REFRESH_FAILED: "Failed to persist refreshed token",
@@ -554,6 +805,7 @@ export const ERROR_MESSAGES = {
     CONNECTION_FAILED: "Failed to connect to database.",
     SAVE_FAILED: "Failed to save data to database.",
     FETCH_FAILED: "Failed to fetch data from database.",
+    MONGODB_URI_REQUIRED: "MONGODB_URI environment variable is required",
   },
   MUSIC: {
     METHOD_NOT_ALLOWED: "Method not allowed",
@@ -564,6 +816,19 @@ export const ERROR_MESSAGES = {
     NETWORK_ERROR: "Network error. Please check your connection.",
     UNKNOWN_ERROR: "An unexpected error occurred.",
     UNAUTHORIZED: "You are not authorized to perform this action.",
+    HTTPS_REQUIRED: "Sensitive authentication requires an HTTPS redirect URI.",
+    CSRF_ORIGIN_MISMATCH: "Cross-origin state-changing request rejected.",
+    AUTH_SECRET_REQUIRED: "AUTH_SECRET must be set in production to sign admin sessions.",
+    TOKEN_ENCRYPTION_KEY_REQUIRED: "TOKEN_ENCRYPTION_KEY must be set in production to encrypt OAuth tokens at rest.",
+    TOKEN_ENCRYPTION_KEY_DEV_FALLBACK:
+      "TOKEN_ENCRYPTION_KEY is not set; using a fallback secret (development only).",
+    AUTH_SECRET_DEV_FALLBACK: "AUTH_SECRET is not set; using ADMIN_PASSWORD as signing secret (development only).",
+    AUTH_SECRET_NOT_CONFIGURED: "Admin authentication secret is not configured",
+    RATE_LIMIT_DOCUMENT_MISSING: "Rate limit document missing after upsert",
+  },
+  SYNCAPP: {
+    /** Non-OK response from a SyncApp request (`scope` names the endpoint group). */
+    REQUEST_FAILED: (scope: string, status: number) => `SyncApp ${scope} failed: ${status}`,
   },
 } as const;
 
@@ -605,6 +870,9 @@ export const SUCCESS_MESSAGES = {
  * Keep dynamic parts as functions so call sites stay type-safe.
  */
 export const LOG_MESSAGES = {
+  RATE_LIMIT: {
+    SHARED_STORE_UNAVAILABLE: "Shared rate limit store unavailable; falling back to per-instance limiter:",
+  },
   MUSIC_API: {
     APPLE_AUTH_ERROR: "Apple Music auth (developer token) error:",
     APPLE_EXCHANGE_ERROR: "Error storing Apple Music user token:",
@@ -638,6 +906,8 @@ export const LOG_MESSAGES = {
   SPOTIFY: {
     PERSIST_REFRESH_FAILED: "Failed to persist refreshed Spotify token:",
     CURRENTLY_PLAYING_UNAVAILABLE: "Spotify currently-playing unavailable:",
+    REFRESH_FAILED: "Failed to refresh Spotify token:",
+    REFRESH_ERROR: "Error refreshing Spotify token:",
     ACCESS_RESTRICTED_PATTERN: /premium subscription required|player command failed|restriction/i,
   },
   HOOKS: {
@@ -687,12 +957,77 @@ export const LOG_MESSAGES = {
   },
 } as const;
 
+// --- server utils ---
+/** Values used by `src/utils/server-utils.ts` */
+export const SERVER_UTILS_CONFIG = {
+  DEFAULT_SUCCESS_MESSAGE: "Success",
+  ERROR_CODES: {
+    API: "API_ERROR",
+    UNKNOWN: "UNKNOWN_ERROR",
+  },
+  NODE_ENV_PRODUCTION: "production",
+  ENV_VARS: {
+    NODE_ENV: "NODE_ENV",
+    SPOTIFY_CLIENT_ID: "SPOTIFY_CLIENT_ID",
+    SPOTIFY_CLIENT_SECRET: "SPOTIFY_CLIENT_SECRET",
+    SPOTIFY_REDIRECT_URI: "SPOTIFY_REDIRECT_URI",
+    MONGODB_URI: "MONGODB_URI",
+    TOKEN_ENCRYPTION_KEY: "TOKEN_ENCRYPTION_KEY",
+    AUTH_SECRET: "AUTH_SECRET",
+    ADMIN_PASSWORD: "ADMIN_PASSWORD",
+  },
+  CRYPTO: {
+    HASH_ALGORITHM: "sha256",
+    BASE64URL_ENCODING: "base64url",
+    HEX_ENCODING: "hex",
+    CIPHER_ALGORITHM: "aes-256-gcm",
+    CIPHER_VERSION_PREFIX: "v1:",
+    CIPHER_IV_BYTES: 12,
+    CIPHER_TAG_BYTES: 16,
+    CIPHER_KEY_BYTES: 32,
+    TOKEN_KEY_SALT: "farukhportfolio-oauth-token-aes256gcm-v1",
+  },
+  MS_PER_MINUTE: 60 * 1000,
+} as const;
+
+// --- rendered blog HTML / SVG ---
+/** Mermaid SVG sanitization (`sanitizeSvg` in `src/utils/utils.ts`) */
+export const SVG_SANITIZE_CONFIG = {
+  DOM_PARSE_MIME_TYPE: "text/html",
+  ROOT_TAG: "svg",
+  ROOT_OPEN_MARKER: "<svg",
+  SCRIPT_TAG: "script",
+  /** Attribute names starting with this prefix (e.g. `onload`) are removed */
+  EVENT_ATTRIBUTE_PREFIX: "on",
+  JAVASCRIPT_PROTOCOL: "javascript:",
+} as const;
+
+/** SyncApp HTML → React rendering helpers (`src/utils/utils.ts`) */
+export const SYNCAPP_HTML_CONFIG = {
+  LINE_BREAK_TAG: "br",
+  IMAGE_TAG: "img",
+  /** Table cell attributes kept when they hold digits only */
+  TABLE_SPAN_ATTRIBUTES: ["colspan", "rowspan"] as const,
+  DIGITS_PATTERN: /^\d+$/,
+  /** URL prefixes treated as same-site relative links */
+  RELATIVE_URL_PREFIXES: ["/", "#"] as const,
+  SAFE_URL_PROTOCOLS: new Set<string>(["http:", "https:", "mailto:"]),
+  /** Wildcard host prefix in `NEXT_IMAGE_REMOTE_PATTERNS` (e.g. `*.example.com`) */
+  NEXT_IMAGE_WILDCARD_PREFIX: "*.",
+  SLUG: {
+    AMPERSAND_PATTERN: /&/g,
+    AMPERSAND_REPLACEMENT: " and ",
+    SEPARATOR: "-",
+    DUPLICATE_SEPARATOR_PATTERN: /--+/g,
+  },
+} as const;
+
 // --- app-ui ---
 // Application Configuration
 export const APP_CONFIG = {
   NAME: "Farukh Saifi Portfolio",
-  VERSION: "1.5.0",
-  BASE_URL: process.env.NEXT_PUBLIC_BASE_URL || "localhost:3000",
+  VERSION: "2.3.0",
+  BASE_URL: process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000",
   ENVIRONMENT: process.env.NODE_ENV === "production" ? "production" : "development",
   IS_PRODUCTION: process.env.NODE_ENV === "production",
 } as const;
@@ -745,7 +1080,9 @@ export const ROUTE_GUARD_UI = {
 
 /** True when pathname is exactly an auth-required prefix or a nested path under one. */
 export function isAuthRequiredPath(pathname: string): boolean {
-  return AUTH_REQUIRED_ROUTE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+  return AUTH_REQUIRED_ROUTE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
 }
 
 // Admin dashboard UI

@@ -6,12 +6,6 @@
  * Prefer consuming via useAnalytics() from AnalyticsProvider.
  */
 
-declare global {
-  interface Window {
-    gtag?: (...args: unknown[]) => void;
-  }
-}
-
 /** Custom portfolio events (snake_case per GA4 custom-event conventions). */
 export const GA_CUSTOM_EVENTS = {
   PROJECT_VIEW: "project_view",
@@ -139,8 +133,18 @@ export type PageEngagementParams = GaContextParams & {
   page_title?: string;
 };
 
+const ANALYTICS_SKIP_PREFIXES = ["/admin", "/api/", "/spotify-", "/youtube-music-"];
+
+export function isAnalyticsExcludedPath(pathname: string): boolean {
+  return ANALYTICS_SKIP_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
 function isGtagAvailable(): boolean {
   return typeof window !== "undefined" && typeof window.gtag === "function";
+}
+
+function isDataLayerAvailable(): boolean {
+  return typeof window !== "undefined" && Array.isArray(window.dataLayer);
 }
 
 /** Current page context for every event (safe on client only). */
@@ -161,18 +165,27 @@ function cleanParams(params?: GaEventParams): GaEventParams | undefined {
 }
 
 /**
- * Send a GA4 event via gtag('event', name, params).
- * No-ops on the server or when gtag has not loaded yet.
+ * Send a GA4 event via `gtag('event', ...)` or fall back to GTM `window.dataLayer.push(...)`.
+ * No-ops on the server or when neither transport is loaded yet — never throws.
  */
 export function trackEvent(eventName: GaEventName | (string & {}), params?: GaEventParams): void {
-  if (!isGtagAvailable()) return;
+  if (typeof window === "undefined") return;
 
   try {
     const payload = cleanParams({
       ...getPageContext(),
       ...params,
     });
-    window.gtag!("event", eventName, payload);
+    if (isGtagAvailable()) {
+      window.gtag!("event", eventName, payload);
+      return;
+    }
+    if (isDataLayerAvailable()) {
+      window.dataLayer!.push({
+        event: eventName,
+        ...payload,
+      });
+    }
   } catch {
     // Never break UI for analytics failures
   }
@@ -235,13 +248,6 @@ export function trackButtonClick(params: ButtonClickParams): void {
     element_text: params.button_label,
     ...params,
   });
-  trackEvent(GA_RECOMMENDED_EVENTS.CLICK, {
-    event_category: GA_EVENT_CATEGORIES.ENGAGEMENT,
-    event_action: GA_RECOMMENDED_EVENTS.CLICK,
-    event_label: params.button_label,
-    link_text: params.button_label,
-    ...params,
-  });
 }
 
 /** Project card / case-study interactions. */
@@ -273,6 +279,14 @@ export function trackContactClick(params: ContactClickParams): void {
     event_label: params.contact_method,
     ...params,
   });
+  if (/email|phone|cal\.com|calendly/i.test(params.contact_method)) {
+    trackEvent(GA_RECOMMENDED_EVENTS.GENERATE_LEAD, {
+      event_category: GA_EVENT_CATEGORIES.CONVERSION,
+      event_action: GA_RECOMMENDED_EVENTS.GENERATE_LEAD,
+      event_label: params.contact_method,
+      ...params,
+    });
+  }
 }
 
 /** Resume / CV / PDF downloads. */
@@ -342,13 +356,6 @@ export function trackScrollDepth(params: ScrollDepthParams): void {
   trackEvent(GA_CUSTOM_EVENTS.SCROLL_DEPTH, {
     event_category: GA_EVENT_CATEGORIES.ENGAGEMENT,
     event_action: GA_CUSTOM_EVENTS.SCROLL_DEPTH,
-    event_label: `${params.percent_scrolled}%`,
-    value: params.percent_scrolled,
-    ...params,
-  });
-  trackEvent(GA_RECOMMENDED_EVENTS.SCROLL, {
-    event_category: GA_EVENT_CATEGORIES.ENGAGEMENT,
-    event_action: GA_RECOMMENDED_EVENTS.SCROLL,
     event_label: `${params.percent_scrolled}%`,
     value: params.percent_scrolled,
     ...params,

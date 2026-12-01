@@ -1,55 +1,68 @@
 "use client";
 
-import { MERMAID_CONFIG, MERMAID_MESSAGES } from "@/lib/constants/blog";
+import { MERMAID_CONFIG, MERMAID_MESSAGES } from "@/lib/constants";
+import type { MermaidDiagramProps } from "@/lib/interfaces";
+import { enqueueMermaidRender } from "@/lib/mermaid-render-queue";
+import { normalizeMermaidChart, resolveColorScheme, sanitizeSvg, toChartString } from "@/utils/utils";
 import { Column, Text, useTheme } from "@once-ui-system/core";
-import { useEffect, useId, useState } from "react";
-
-type MermaidDiagramProps = {
-  chart: string;
-};
-
-function resolveColorScheme(theme: string | undefined): "dark" | "light" {
-  if (typeof document !== "undefined") {
-    const fromDom = document.documentElement.getAttribute("data-theme");
-    if (fromDom === "dark" || fromDom === "light") return fromDom;
-  }
-  return theme === "dark" ? "dark" : "light";
-}
-
-function toChartString(chart: string): string {
-  return chart.replace(/^\n+|\n+$/g, "").trim();
-}
+import { useEffect, useId, useRef, useState } from "react";
 
 export function MermaidDiagram({ chart }: MermaidDiagramProps) {
   const reactId = useId().replace(/:/g, "");
-  const { theme } = useTheme();
+  const renderSeq = useRef(0);
+  const { resolvedTheme } = useTheme();
   const [svg, setSvg] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const definition = toChartString(chart);
+    const definition = normalizeMermaidChart(toChartString(chart));
     if (!definition) {
       setSvg("");
-      setError(null);
+      setError(MERMAID_MESSAGES.EMPTY_CHART);
       return;
     }
 
     let cancelled = false;
+    const attempt = ++renderSeq.current;
 
     async function renderDiagram() {
       try {
-        const mermaid = (await import("mermaid")).default;
-        const scheme = resolveColorScheme(theme);
+        const renderedSvg = await enqueueMermaidRender(async () => {
+          const scheme = resolveColorScheme(resolvedTheme);
+          const renderId = `mermaid-${reactId}-${scheme}-${attempt}`;
 
-        mermaid.initialize({
-          startOnLoad: false,
-          securityLevel: MERMAID_CONFIG.SECURITY_LEVEL,
-          theme: scheme === "dark" ? MERMAID_CONFIG.THEME_DARK : MERMAID_CONFIG.THEME_LIGHT,
+          const renderPromise = (async () => {
+            const mermaid = (await import("mermaid")).default;
+            mermaid.initialize({
+              startOnLoad: false,
+              securityLevel: MERMAID_CONFIG.SECURITY_LEVEL,
+              theme: scheme === "dark" ? MERMAID_CONFIG.THEME_DARK : MERMAID_CONFIG.THEME_LIGHT,
+            });
+            // Unique id per attempt — reused ids can stall Mermaid after Strict Mode remounts.
+            const { svg: rendered } = await mermaid.render(renderId, definition);
+            const cleaned = sanitizeSvg(rendered);
+            if (!cleaned) {
+              throw new Error(MERMAID_MESSAGES.RENDER_FAILED);
+            }
+            return cleaned;
+          })();
+
+          let timeoutId: ReturnType<typeof setTimeout> | undefined;
+          const timeoutPromise = new Promise<never>((_, reject) => {
+            timeoutId = setTimeout(() => {
+              reject(new Error(MERMAID_MESSAGES.RENDER_FAILED));
+            }, MERMAID_CONFIG.RENDER_TIMEOUT_MS);
+          });
+
+          try {
+            return await Promise.race([renderPromise, timeoutPromise]);
+          } finally {
+            if (timeoutId !== undefined) clearTimeout(timeoutId);
+          }
         });
 
-        const { svg: rendered } = await mermaid.render(`mermaid-${reactId}`, definition);
         if (!cancelled) {
-          setSvg(rendered);
+          setSvg(renderedSvg);
           setError(null);
         }
       } catch (err) {
@@ -64,24 +77,32 @@ export function MermaidDiagram({ chart }: MermaidDiagramProps) {
     return () => {
       cancelled = true;
     };
-  }, [chart, theme, reactId]);
+  }, [chart, resolvedTheme, reactId]);
 
   if (error) {
     return (
-      <Column fillWidth marginTop="8" marginBottom="16" padding="16" gap="8" background="surface" border radius="m">
+      <Column
+        role="status"
+        fillWidth
+        marginTop="8"
+        marginBottom="16"
+        padding="16"
+        gap="8"
+        background="surface"
+        border
+        radius="m"
+      >
         <Text variant="label-default-s" onBackground="danger-medium">
           {MERMAID_MESSAGES.RENDER_FAILED}
         </Text>
-        <pre style={{ margin: 0, whiteSpace: "pre-wrap", fontSize: "0.75rem", opacity: 0.8 }}>
-          {toChartString(chart)}
-        </pre>
+        <pre style={{ whiteSpace: "pre-wrap", fontSize: "0.75rem", opacity: 0.8 }}>{toChartString(chart)}</pre>
       </Column>
     );
   }
 
   if (!svg) {
     return (
-      <Column fillWidth marginTop="8" marginBottom="16" padding="16">
+      <Column role="status" fillWidth marginTop="8" marginBottom="16" padding="16">
         <Text variant="body-default-s" onBackground="neutral-weak">
           {MERMAID_MESSAGES.LOADING}
         </Text>
@@ -92,7 +113,10 @@ export function MermaidDiagram({ chart }: MermaidDiagramProps) {
   return (
     <Column fillWidth marginTop="8" marginBottom="16" horizontal="center">
       <div
+        role="img"
+        aria-label="Diagram"
         style={{ width: "100%", overflowX: "auto", display: "flex", justifyContent: "center" }}
+        /* biome-ignore lint/security/noDangerouslySetInnerHtml: Mermaid SVG with securityLevel strict; scripts/handlers stripped */
         dangerouslySetInnerHTML={{ __html: svg }}
       />
     </Column>

@@ -1,6 +1,6 @@
 const EMAIL_MAX_LENGTH = 254;
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_PATTERN = /^[^\s@<>"'`\\]+@[^\s@<>"'`\\]+\.[^\s@<>"'`\\]+$/;
 
 export function getEmailValidationError(email: string): string | null {
   const trimmed = email.trim();

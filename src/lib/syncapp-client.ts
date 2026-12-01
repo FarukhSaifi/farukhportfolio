@@ -1,10 +1,29 @@
-import { SYNCAPP_CONFIG } from "./constants/syncapp";
-import { getSyncAppApiBase } from "./syncapp";
+import { SYNCAPP_CONFIG } from "@/lib/constants";
+import type { SyncAppCachedToken } from "./interfaces";
 
-let cachedLoginToken: { token: string; expiresAt: number } | null = null;
+let cachedLoginToken: SyncAppCachedToken | null = null;
 
 function clearLoginTokenCache(): void {
   cachedLoginToken = null;
+}
+
+/**
+ * SyncApp API base. Posts are authored in SyncApp and served by its API.
+ * Defaults to the production API when SYNCAPP_API_URL is unset.
+ */
+function getSyncAppApiBase(): string {
+  const envUrl = process.env.SYNCAPP_API_URL?.trim();
+  if (envUrl) {
+    const normalized = envUrl.endsWith("/api") ? envUrl : `${envUrl.replace(/\/$/, "")}/api`;
+    const isLocalhost = /localhost|127\.0\.0\.1/i.test(normalized);
+    if (isLocalhost && process.env.NODE_ENV === "production") {
+      console.warn("SYNCAPP_API_URL points to localhost in production; using default API base instead.");
+      return SYNCAPP_CONFIG.PRODUCTION_API_BASE;
+    }
+    return normalized;
+  }
+
+  return SYNCAPP_CONFIG.PRODUCTION_API_BASE;
 }
 
 /**
@@ -31,7 +50,8 @@ async function getSyncAppAccessToken(): Promise<string | null> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
-      next: { revalidate: SYNCAPP_CONFIG.FETCH_REVALIDATE_SECONDS },
+      cache: "no-store",
+      signal: AbortSignal.timeout(SYNCAPP_CONFIG.FETCH_TIMEOUT_MS),
     });
 
     if (!res.ok) {
@@ -51,6 +71,15 @@ async function getSyncAppAccessToken(): Promise<string | null> {
   }
 }
 
+function syncAppRequest(url: string, init: RequestInit, headers: Headers): Promise<Response> {
+  return fetch(url, {
+    ...init,
+    headers,
+    signal: init.signal ?? AbortSignal.timeout(SYNCAPP_CONFIG.FETCH_TIMEOUT_MS),
+    next: init.next ?? { revalidate: SYNCAPP_CONFIG.FETCH_REVALIDATE_SECONDS },
+  });
+}
+
 /**
  * Authenticated fetch against the SyncApp API (Posts, Auth, etc.).
  * Falls back to unauthenticated requests when no credentials are configured.
@@ -64,22 +93,14 @@ export async function syncAppFetch(path: string, init: RequestInit = {}): Promis
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  let response = await fetch(url, {
-    ...init,
-    headers,
-    next: init.next ?? { revalidate: SYNCAPP_CONFIG.FETCH_REVALIDATE_SECONDS },
-  });
+  let response = await syncAppRequest(url, init, headers);
 
   if (response.status === 401 && token) {
     clearLoginTokenCache();
     const refreshedToken = await getSyncAppAccessToken();
     if (refreshedToken && refreshedToken !== token) {
       headers.set("Authorization", `Bearer ${refreshedToken}`);
-      response = await fetch(url, {
-        ...init,
-        headers,
-        next: init.next ?? { revalidate: SYNCAPP_CONFIG.FETCH_REVALIDATE_SECONDS },
-      });
+      response = await syncAppRequest(url, init, headers);
     }
   }
 

@@ -1,59 +1,35 @@
 import fs from "fs";
-import matter from "gray-matter";
-import { notFound } from "next/navigation";
 import path from "path";
+import matter from "gray-matter";
 
 import { MDX_CONTENT_PATHS } from "@/lib/constants";
-
-type MdxContentPath = (typeof MDX_CONTENT_PATHS)[keyof typeof MDX_CONTENT_PATHS];
-
-type Team = {
-  name: string;
-  role: string;
-  avatar: string;
-  linkedIn: string;
-};
-
-export type PostMetadata = {
-  title: string;
-  subtitle?: string;
-  publishedAt: string;
-  summary: string;
-  image?: string;
-  images: string[];
-  tag?: string;
-  team: Team[];
-  link?: string;
-};
-
-type Metadata = PostMetadata;
+import type { MdxContentPath, PostMetadata } from "@/lib/interfaces";
+import { normalizePublishedAt, normalizeTag } from "@/utils/utils";
 
 function getMDXFiles(dir: string) {
   if (!fs.existsSync(dir)) {
-    notFound();
+    return [];
   }
 
   return fs.readdirSync(dir).filter((file) => path.extname(file) === ".mdx");
 }
 
 function readMDXFile(filePath: string) {
-  if (!fs.existsSync(filePath)) {
-    notFound();
-  }
-
   const rawContent = fs.readFileSync(filePath, "utf-8");
   const { data, content } = matter(rawContent);
 
-  const metadata: Metadata = {
-    title: data.title || "",
-    subtitle: data.subtitle || "",
-    publishedAt: data.publishedAt,
-    summary: data.summary || "",
-    image: data.image || "",
-    images: data.images || [],
-    tag: data.tag || [],
-    team: data.team || [],
-    link: data.link || "",
+  const metadata: PostMetadata = {
+    title: typeof data.title === "string" ? data.title : "",
+    subtitle: typeof data.subtitle === "string" ? data.subtitle : "",
+    publishedAt: normalizePublishedAt(data.publishedAt),
+    summary: typeof data.summary === "string" ? data.summary : "",
+    image: typeof data.image === "string" ? data.image : "",
+    images: Array.isArray(data.images)
+      ? data.images.filter((img): img is string => typeof img === "string" && img.trim().length > 0)
+      : [],
+    tag: normalizeTag(data.tag),
+    team: Array.isArray(data.team) ? data.team : [],
+    link: typeof data.link === "string" ? data.link : "",
   };
 
   return { metadata, content };
@@ -73,6 +49,7 @@ function getMDXData(dir: string) {
   });
 }
 
+// Literal path segments (not spread from MDX_CONTENT_PATHS) so Turbopack does not trace the whole project.
 const BLOG_POSTS_DIR = path.join(process.cwd(), "src", "app", "blog", "posts");
 const WORK_PROJECTS_DIR = path.join(process.cwd(), "src", "app", "work", "projects");
 

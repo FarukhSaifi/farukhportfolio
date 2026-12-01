@@ -1,4 +1,4 @@
-import { ROUTES } from "@/lib/constants";
+import { API_ENDPOINTS, ROUTES } from "@/lib/constants";
 import { About, Blog, Gallery, Home, Newsletter, Person, Social, Work } from "@/types";
 import { Line, Row, Text } from "@once-ui-system/core";
 
@@ -6,9 +6,9 @@ const person: Person = {
   firstName: "Farukh",
   lastName: "Saifi",
   name: `Farukh Saifi`,
-  role: "Software Engineer",
+  role: "Senior Software Engineer",
   avatar: "/images/avatar.jpg",
-  email: "farook1x95@gmail.com",
+  email: "farukh.saifi@icloud.com",
   location: "Asia/Kolkata", // New Delhi, India timezone
   languages: [], // optional: Leave the array empty if you don't want to display languages
   locale: "en", // BCP 47 language tag for the HTML lang attribute, e.g., 'en', 'ja', 'zh-TW'
@@ -16,13 +16,8 @@ const person: Person = {
 
 const newsletter: Newsletter = {
   display: true,
-  title: <>Subscribe to {person.firstName}&apos;s Newsletter</>,
-  description: (
-    <>
-      I occasionally write about design, technology, and share thoughts on the intersection of creativity and
-      engineering.
-    </>
-  ),
+  title: <>Subscribe to {`${person.firstName}'s`} Newsletter</>,
+  description: <>I write about React, Next.js, frontend architecture, system security, and Agentic AI engineering.</>,
 };
 
 const social: Social = [
@@ -55,20 +50,22 @@ const social: Social = [
   },
 ];
 
+const homeTitle = `${person.name} — ${person.role} (React, Next.js & AI)`;
+
 const home: Home = {
   path: ROUTES.HOME,
-  image: "/images/og/home.jpg",
+  image: `${API_ENDPOINTS.OG_GENERATE}?title=${encodeURIComponent(homeTitle)}`,
   label: "Home",
-  title: `${person.name} - Portfolio`,
-  description: `Portfolio website showcasing my work as a ${person.role}`,
-  headline: <>I&apos;m a Software Engineer and enthusiastic towards Technology.</>,
+  title: homeTitle,
+  description: `${person.name} is a ${person.role} in New Delhi, India specializing in React, Next.js, TypeScript, Node.js, and Agentic AI systems.`,
+  headline: <>I'm a Software Engineer and enthusiastic towards Technology &amp; AI products.</>,
   featured: {
-    display: false,
+    display: true,
     title: (
       <Row gap="12" vertical="center">
         <strong className="ml-4">Featured</strong> <Line background="brand-alpha-strong" vert height="20" />
         <Text marginRight="4" onBackground="brand-medium">
-          Featured work
+          Selected projects
         </Text>
       </Row>
     ),
@@ -76,7 +73,10 @@ const home: Home = {
   },
   subline: (
     <>
-      I&apos;m {person.firstName}, a {person.role.toLowerCase()} at{" "}
+      I&apos;m <Text as="span" size="xl" weight="strong">{person.firstName}</Text>, a{" "}
+      <Text as="span" size="xl" weight="strong">
+        {person.role}
+      </Text>{" "} at {" "}
       <Text as="span" size="xl" weight="strong">
         Earth 🌏
       </Text>
@@ -89,7 +89,7 @@ const about: About = {
   path: ROUTES.ABOUT,
   label: "About",
   title: `About – ${person.name}`,
-  description: `Meet ${person.name}, ${person.role} from ${person.location}`,
+  description: `Meet ${person.name}, ${person.role} based in New Delhi, India — specializing in building scalable React, Next.js, TypeScript, and AI-powered web platforms.`,
   tableOfContent: {
     display: true,
     subItems: false,
@@ -106,9 +106,8 @@ const about: About = {
     title: "Introduction",
     description: (
       <>
-        {person.firstName} is a {person.role.toLowerCase()} with a passion for transforming complex challenges into
-        simple, elegant design solutions. Their work spans digital interfaces, interactive experiences, and the
-        convergence of design and technology.
+        I&apos;m a {person.role} with a passion for transforming complex challenges into simple solutions. My work spans distributed microfrontends, accessible enterprise design
+        systems, real-time backends, and Agentic AI / RAG workflows.
       </>
     ),
   },
@@ -119,28 +118,28 @@ const about: About = {
       {
         company: "Xebia",
         timeframe: "Oct 2021 - Present",
-        role: "Senior Consultant",
+        role: "Senior Software Engineer",
         achievements: [
           <>
             Embedded with enterprise clients to own outcomes end-to-end—translating financial and product requirements
-            into scalable dashboards and platforms while mentoring teams on AI-assisted workflows that lifted sprint
-            velocity by 40%.
+            into scalable dashboards and platforms while mentoring teams on AI-assisted workflows that improved sprint
+            velocity.
           </>,
           <>
-            Architected high-performance React.js and TypeScript UIs with code splitting and lazy loading, driving a 25%
-            increase in engagement and a 15% reduction in load times.
+            Architected high-performance React.js and TypeScript UIs with code splitting and lazy loading, improving
+            engagement and reducing load times.
           </>,
           <>
             Orchestrated migration from monoliths to distributed microfrontends and client-ready architectures,
-            improving system resilience and developer satisfaction by 20%.
+            improving system resilience and developer satisfaction.
           </>,
           <>
             Spearheaded a design system with Tailwind CSS and Material-UI adopted by 3 cross-functional teams,
-            accelerating UI delivery by 35% across forward-deployed engagements.
+            accelerating UI delivery across forward-deployed engagements.
           </>,
           <>
-            Enforced WCAG 2.1 AA accessibility with semantic HTML and ARIA across 5 enterprise platforms, achieving 100%
-            accessibility compliance.
+            Enforced WCAG 2.1 AA accessibility with semantic HTML and ARIA across 5 enterprise platforms, meeting
+            accessibility compliance goals.
           </>,
           <>
             Scaled state management with Redux Toolkit and Context API, and introduced Agentic AI / LLM-assisted
@@ -160,15 +159,15 @@ const about: About = {
           </>,
           <>
             Directed migration of a legacy AngularJS monolith to React, applying asset optimization that boosted runtime
-            performance by 30%.
+            performance.
           </>,
           <>
-            Mentored 3 junior engineers through structured reviews and performance standards, cutting deployment bug
-            rates by 15%.
+            Mentored 3 junior engineers through structured reviews and performance standards, reducing deployment bug
+            rates.
           </>,
           <>
-            Partnered with native teams to ship hybrid React Native and Flutter features, increasing mobile adoption by
-            20% in client-facing products.
+            Partnered with native teams to ship hybrid React Native and Flutter features, increasing mobile adoption in
+            client-facing products.
           </>,
         ],
         images: [],
@@ -326,7 +325,9 @@ const about: About = {
         tags: [
           { name: "Agile (Scrum)" },
           { name: "Problem-Solving" },
-          { name: "Interpersonal Skills" },
+          { name: "System Design" },
+          { name: "Code Reviews" },
+          { name: "Technical Leadership" },
           { name: "Performance Optimization" },
         ],
         images: [],
@@ -339,7 +340,7 @@ const blog: Blog = {
   path: ROUTES.BLOG,
   label: "Blog",
   title: "Writing about design and tech...",
-  description: `Read what ${person.name} has been up to recently`,
+  description: `Technical articles by ${person.name} on React, Next.js, TypeScript, web performance, system security, and Agentic AI engineering.`,
   // Create new blog posts by adding a new .mdx file to app/blog/posts
   // All posts will be listed on the /blog route
 };
@@ -348,9 +349,9 @@ const work: Work = {
   path: ROUTES.WORK,
   label: "Work",
   title: `Projects – ${person.name}`,
-  description: `Design and dev projects by ${person.name}`,
-  // Create new project pages by adding a new .mdx file to app/work/projects
-  // All projects will be listed on the /home and /work routes
+  description: `Production platforms, React and Next.js microfrontends, AI developer tools, and full-stack case studies by ${person.name}.`,
+  // Create new project pages by adding a new .mdx file to src/app/work/projects
+  // Projects are listed on the /work route
 };
 
 const gallery: Gallery = {
@@ -358,79 +359,7 @@ const gallery: Gallery = {
   label: "Gallery",
   title: `Photo gallery – ${person.name}`,
   description: `A photo collection by ${person.name}`,
-  // Images from https://pexels.com
-  images: [
-    {
-      src: "/images/gallery/img-01.jpg",
-      alt: "image",
-      orientation: "vertical",
-    },
-    {
-      src: "/images/gallery/img-02.jpg",
-      alt: "image",
-      orientation: "horizontal",
-    },
-    {
-      src: "/images/gallery/img-03.jpg",
-      alt: "image",
-      orientation: "vertical",
-    },
-    {
-      src: "/images/gallery/img-04.jpg",
-      alt: "image",
-      orientation: "horizontal",
-    },
-    {
-      src: "/images/gallery/img-05.jpg",
-      alt: "image",
-      orientation: "horizontal",
-    },
-    {
-      src: "/images/gallery/img-06.jpg",
-      alt: "image",
-      orientation: "vertical",
-    },
-    {
-      src: "/images/gallery/img-07.jpg",
-      alt: "image",
-      orientation: "horizontal",
-    },
-    {
-      src: "/images/gallery/img-08.jpg",
-      alt: "image",
-      orientation: "vertical",
-    },
-    {
-      src: "/images/gallery/img-09.jpg",
-      alt: "image",
-      orientation: "horizontal",
-    },
-    {
-      src: "/images/gallery/img-10.jpg",
-      alt: "image",
-      orientation: "horizontal",
-    },
-    {
-      src: "/images/gallery/img-11.jpg",
-      alt: "image",
-      orientation: "vertical",
-    },
-    {
-      src: "/images/gallery/img-12.jpg",
-      alt: "image",
-      orientation: "horizontal",
-    },
-    {
-      src: "/images/gallery/img-13.jpg",
-      alt: "image",
-      orientation: "horizontal",
-    },
-    {
-      src: "/images/gallery/img-14.jpg",
-      alt: "image",
-      orientation: "horizontal",
-    },
-  ],
+  images: [],
 };
 
 export { about, blog, gallery, home, newsletter, person, social, work };

@@ -1,11 +1,12 @@
-import { CustomMDX, ScrollToHash } from "@/components";
+import { CustomMDX, Mailchimp, ScrollToHash } from "@/components";
+import { HireConsultCta } from "@/components/HireConsultCta";
 import { Projects } from "@/components/work/Projects";
-import { API_ENDPOINTS, ROUTES } from "@/lib/constants";
-import { about, baseURL, person, work } from "@/resources";
-import { formatDate } from "@/utils/formatDate";
-import { MDX_CONTENT_PATHS } from "@/lib/constants";
+import { API_ENDPOINTS, MDX_CONTENT_PATHS, ROUTES } from "@/lib/constants";
 import { getPosts } from "@/lib/mdx";
-import { AvatarGroup, Column, Heading, Line, Media, Meta, Row, Schema, SmartLink, Text } from "@once-ui-system/core";
+import { buildPageMetadata } from "@/lib/seo";
+import { about, baseURL, person, sameAs, work } from "@/resources";
+import { formatDate } from "@/utils/formatDate";
+import { AvatarGroup, Column, Heading, Line, Media, Row, Schema, SmartLink, Text } from "@once-ui-system/core";
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -25,15 +26,19 @@ export async function generateMetadata({
   const slugPath = Array.isArray(routeParams.slug) ? routeParams.slug.join("/") : routeParams.slug || "";
 
   const posts = getPosts(MDX_CONTENT_PATHS.WORK);
-  let post = posts.find((post) => post.slug === slugPath);
+  const post = posts.find((p) => p.slug === slugPath);
 
-  if (!post) return {};
+  if (!post) notFound();
 
-  return Meta.generate({
+  const coverImage =
+    post.metadata.image ||
+    post.metadata.images?.[0] ||
+    `${API_ENDPOINTS.OG_GENERATE}?title=${encodeURIComponent(post.metadata.title)}`;
+
+  return buildPageMetadata({
     title: post.metadata.title,
     description: post.metadata.summary,
-    baseURL: baseURL,
-    image: post.metadata.image || `${API_ENDPOINTS.OG_GENERATE}?title=${post.metadata.title}`,
+    image: coverImage,
     path: `${work.path}/${post.slug}`,
   });
 }
@@ -42,28 +47,34 @@ export default async function Project({ params }: { params: Promise<{ slug: stri
   const routeParams = await params;
   const slugPath = Array.isArray(routeParams.slug) ? routeParams.slug.join("/") : routeParams.slug || "";
 
-  let post = getPosts(MDX_CONTENT_PATHS.WORK).find((post) => post.slug === slugPath);
+  const post = getPosts(MDX_CONTENT_PATHS.WORK).find((p) => p.slug === slugPath);
 
   if (!post) {
     notFound();
   }
 
+  const coverImage =
+    post.metadata.image ||
+    post.metadata.images?.[0] ||
+    `${API_ENDPOINTS.OG_GENERATE}?title=${encodeURIComponent(post.metadata.title)}`;
+
   const avatars =
-    post.metadata.team?.map((person) => ({
-      src: person.avatar,
+    post.metadata.team?.map((member) => ({
+      src: member.avatar,
     })) || [];
 
   return (
     <Column as="section" maxWidth="m" horizontal="center" gap="l">
       <Schema
-        as="blogPosting"
+        as="creativeWork"
         baseURL={baseURL}
         path={`${work.path}/${post.slug}`}
         title={post.metadata.title}
         description={post.metadata.summary}
         datePublished={post.metadata.publishedAt}
         dateModified={post.metadata.publishedAt}
-        image={post.metadata.image || `${API_ENDPOINTS.OG_GENERATE}?title=${encodeURIComponent(post.metadata.title)}`}
+        sameAs={Object.values(sameAs).filter(Boolean)}
+        image={coverImage}
         author={{
           name: person.name,
           url: `${baseURL}${about.path}`,
@@ -84,7 +95,7 @@ export default async function Project({ params }: { params: Promise<{ slug: stri
           {post.metadata.team && <AvatarGroup reverse avatars={avatars} size="s" />}
           <Text variant="label-default-m" onBackground="brand-weak">
             {post.metadata.team?.map((member, idx) => (
-              <span key={idx}>
+              <span key={member.name}>
                 {idx > 0 && (
                   <Text as="span" onBackground="neutral-weak">
                     ,{" "}
@@ -108,15 +119,20 @@ export default async function Project({ params }: { params: Promise<{ slug: stri
           sizes="(max-width: 960px) 100vw, 960px"
         />
       )}
-      <Column style={{ margin: "auto" }} as="article" maxWidth="xs">
-        <CustomMDX source={post.content} />
-      </Column>
-      <Column fillWidth gap="40" horizontal="center" marginTop="40">
+      <Row fillWidth horizontal="center">
+        <Column as="article" maxWidth="xs">
+          <CustomMDX source={post.content} />
+        </Column>
+      </Row>
+      
+      <HireConsultCta />
+
+      <Column fillWidth gap="40" horizontal="center" marginTop="24">
         <Line maxWidth="40" />
         <Heading as="h2" variant="heading-strong-xl" marginBottom="24">
           Related projects
         </Heading>
-        <Projects exclude={[post.slug]} range={[2]} />
+        <Projects exclude={[post.slug]} range={[1, 2]} />
       </Column>
       <ScrollToHash />
     </Column>

@@ -8,7 +8,7 @@ import {
   SPOTIFY_UI,
   musicApiUrl,
 } from "@/lib/constants";
-import { Button, Card, Flex, Heading, Text } from "@once-ui-system/core";
+import { Button, Column, Heading, Spinner, Text } from "@once-ui-system/core";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
@@ -41,118 +41,116 @@ function SpotifyAuthPageContent() {
 
   if (isLoading) {
     return (
-      <Flex
-        direction="column"
-        horizontal="center"
-        vertical="center"
-        fillWidth
-        style={{ position: "fixed", inset: 0, zIndex: 10 }}
-        gap="xl"
-        padding="xl"
-      >
-        <Card padding="xl" background="neutral-strong" border="neutral-medium" radius="m">
-          <Flex direction="column" gap="l" horizontal="center">
-            <Heading variant="display-strong-l">{SPOTIFY_UI.AUTH_LOADING}</Heading>
-            <Text variant="body-default-l" onBackground="neutral-weak">
-              {SPOTIFY_UI.AUTH_PLEASE_WAIT}
-            </Text>
-          </Flex>
-        </Card>
-      </Flex>
+      <Column center fillWidth padding="xl" gap="xl" style={{ minHeight: "65vh" }}>
+        <Column background="surface" border radius="l" padding="xl" gap="l" horizontal="center">
+          <Spinner size="l" />
+          <Heading variant="display-strong-l">{SPOTIFY_UI.AUTH_LOADING}</Heading>
+          <Text variant="body-default-l" onBackground="neutral-weak">
+            {SPOTIFY_UI.AUTH_PLEASE_WAIT}
+          </Text>
+        </Column>
+      </Column>
     );
   }
 
   return (
-    <Flex
-      direction="column"
-      horizontal="center"
-      vertical="center"
-      fillWidth
-      style={{ minHeight: "100vh" }}
-      gap="xl"
-      padding="xl"
-    >
-      <Card padding="xl" background="neutral-weak" border="neutral-alpha-medium" radius="m" maxWidth="l">
-        <Flex direction="column" gap="l" horizontal="center" fillWidth>
-          <Heading variant="display-strong-l">{SPOTIFY_UI.AUTH_TITLE}</Heading>
-          {error ? (
-            <Flex direction="column" gap="l" horizontal="center">
-              <Card padding="l" background="accent-alpha-weak" border="accent-alpha-medium" radius="m" fillWidth>
-                <Flex direction="column" gap="m" horizontal="center">
-                  <Heading variant="heading-strong-m" onBackground="accent-weak">
-                    {SPOTIFY_UI.AUTH_ERROR_TITLE}
-                  </Heading>
+    <Column center fillWidth padding="xl" gap="xl" style={{ minHeight: "65vh" }}>
+      <Column
+        background="surface"
+        border="neutral-alpha-medium"
+        radius="l"
+        padding="xl"
+        gap="l"
+        horizontal="center"
+        maxWidth="m"
+      >
+        <Heading variant="display-strong-l">{SPOTIFY_UI.AUTH_TITLE}</Heading>
+        {error ? (
+          <Column
+            background="accent-alpha-weak"
+            border="accent-alpha-medium"
+            radius="m"
+            padding="l"
+            gap="m"
+            horizontal="center"
+            fillWidth
+          >
+            <Heading as="h2" variant="heading-strong-m" onBackground="accent-strong">
+              {SPOTIFY_UI.AUTH_ERROR_TITLE}
+            </Heading>
 
-                  {error === SPOTIFY_AUTH_ERROR.AUTH_FAILED && (
-                    <Text variant="body-default-m" onBackground="accent-weak" style={{ textAlign: "center" }}>
-                      {ERROR_MESSAGES.SPOTIFY.AUTH_CANCELLED}
-                    </Text>
-                  )}
-
-                  {error === SPOTIFY_AUTH_ERROR.NO_CODE && (
-                    <Text variant="body-default-m" onBackground="accent-weak" style={{ textAlign: "center" }}>
-                      {ERROR_MESSAGES.SPOTIFY.NO_CODE_RECEIVED}
-                    </Text>
-                  )}
-
-                  {error === SPOTIFY_AUTH_ERROR.TOKEN_EXCHANGE_FAILED && (
-                    <Text variant="body-default-m" onBackground="accent-weak" style={{ textAlign: "center" }}>
-                      {ERROR_MESSAGES.SPOTIFY.TOKEN_EXCHANGE_FAILED_PREFIX}
-                      {message}
-                    </Text>
-                  )}
-
-                  <Button onClick={handleAuth} variant="primary" size="l">
-                    {SPOTIFY_UI.AUTH_TRY_AGAIN}
-                  </Button>
-                </Flex>
-              </Card>
-            </Flex>
-          ) : (
-            <Flex direction="column" gap="l" horizontal="center">
-              <Text variant="body-default-l" onBackground="neutral-strong" style={{ textAlign: "center" }}>
-                {SPOTIFY_UI.AUTH_INTRO}
+            {error === SPOTIFY_AUTH_ERROR.AUTH_FAILED && (
+              <Text variant="body-default-m" onBackground="accent-strong" align="center">
+                {ERROR_MESSAGES.SPOTIFY.AUTH_CANCELLED}
               </Text>
+            )}
 
-              <Text variant="body-default-m" onBackground="neutral-weak" style={{ textAlign: "center" }}>
-                {SPOTIFY_UI.AUTH_INTRO_DETAIL}
+            {error === SPOTIFY_AUTH_ERROR.NO_CODE && (
+              <Text variant="body-default-m" onBackground="accent-strong" align="center">
+                {ERROR_MESSAGES.SPOTIFY.NO_CODE_RECEIVED}
               </Text>
+            )}
 
-              <Text variant="body-default-s" onBackground="neutral-weak" style={{ textAlign: "center" }}>
-                {SPOTIFY_UI.AUTH_ADMIN_NOTE}
+            {error === SPOTIFY_AUTH_ERROR.TOKEN_EXCHANGE_FAILED && (
+              <Text variant="body-default-m" onBackground="accent-strong" align="center">
+                {ERROR_MESSAGES.SPOTIFY.TOKEN_EXCHANGE_FAILED_PREFIX}
+                {message}
               </Text>
+            )}
 
-              <Card padding="l" background="neutral-alpha-weak" border="neutral-alpha-medium" radius="m" fillWidth>
-                <Flex direction="column" gap="m">
-                  <Text variant="body-default-s" onBackground="neutral-weak">
-                    <strong>{SPOTIFY_UI.AUTH_REQUIRED_PERMISSIONS}</strong>
-                  </Text>
-                  <Flex direction="column" gap="xs" horizontal="start" style={{ marginLeft: "1rem" }}>
-                    <Text variant="body-default-xs" onBackground="neutral-weak">
-                      {SPOTIFY_UI.AUTH_PERMISSION_CURRENTLY_PLAYING}
-                    </Text>
-                    <Text variant="body-default-xs" onBackground="neutral-weak">
-                      {SPOTIFY_UI.AUTH_PERMISSION_PLAYBACK_STATE}
-                    </Text>
-                    <Text variant="body-default-xs" onBackground="neutral-weak">
-                      {SPOTIFY_UI.AUTH_PERMISSION_RECENTLY_PLAYED}
-                    </Text>
-                  </Flex>
-                </Flex>
-              </Card>
+            <Button onClick={handleAuth} size="l">
+              {SPOTIFY_UI.AUTH_TRY_AGAIN}
+            </Button>
+          </Column>
+        ) : (
+          <Column gap="l" horizontal="center" fillWidth>
+            <Text variant="body-default-l" onBackground="neutral-strong" align="center">
+              {SPOTIFY_UI.AUTH_INTRO}
+            </Text>
 
-              <Text variant="body-default-xs" onBackground="neutral-weak" style={{ textAlign: "center" }}>
-                {SPOTIFY_UI.AUTH_AFTER_MESSAGE}
+            <Text variant="body-default-m" onBackground="neutral-weak" align="center">
+              {SPOTIFY_UI.AUTH_INTRO_DETAIL}
+            </Text>
+
+            <Text variant="body-default-s" onBackground="neutral-weak" align="center">
+              {SPOTIFY_UI.AUTH_ADMIN_NOTE}
+            </Text>
+
+            <Column
+              background="neutral-alpha-weak"
+              border="neutral-alpha-medium"
+              radius="m"
+              padding="l"
+              gap="m"
+              fillWidth
+            >
+              <Text variant="body-default-s" onBackground="neutral-strong">
+                <strong>{SPOTIFY_UI.AUTH_REQUIRED_PERMISSIONS}</strong>
               </Text>
+              <Column as="ul" gap="xs" paddingLeft="20">
+                <Text as="li" variant="body-default-xs" onBackground="neutral-weak">
+                  {SPOTIFY_UI.AUTH_PERMISSION_CURRENTLY_PLAYING}
+                </Text>
+                <Text as="li" variant="body-default-xs" onBackground="neutral-weak">
+                  {SPOTIFY_UI.AUTH_PERMISSION_PLAYBACK_STATE}
+                </Text>
+                <Text as="li" variant="body-default-xs" onBackground="neutral-weak">
+                  {SPOTIFY_UI.AUTH_PERMISSION_RECENTLY_PLAYED}
+                </Text>
+              </Column>
+            </Column>
 
-              <Button onClick={handleAuth} variant="primary" size="l">
-                {SPOTIFY_UI.AUTH_AUTHORIZE_BUTTON}
-              </Button>
-            </Flex>
-          )}
-        </Flex>
-      </Card>
-    </Flex>
+            <Text variant="body-default-xs" onBackground="neutral-weak" align="center">
+              {SPOTIFY_UI.AUTH_AFTER_MESSAGE}
+            </Text>
+
+            <Button onClick={handleAuth} size="l">
+              {SPOTIFY_UI.AUTH_AUTHORIZE_BUTTON}
+            </Button>
+          </Column>
+        )}
+      </Column>
+    </Column>
   );
 }
 
@@ -160,24 +158,15 @@ export default function SpotifyAuthPage() {
   return (
     <Suspense
       fallback={
-        <Flex
-          direction="column"
-          horizontal="center"
-          vertical="center"
-          fillWidth
-          style={{ minHeight: "100vh" }}
-          gap="xl"
-          padding="xl"
-        >
-          <Card padding="xl" background="neutral-strong" border="neutral-medium" radius="m">
-            <Flex direction="column" gap="l" horizontal="center">
-              <Heading variant="display-strong-l">{SPOTIFY_UI.AUTH_LOADING}</Heading>
-              <Text variant="body-default-l" onBackground="neutral-weak">
-                {SPOTIFY_UI.AUTH_PLEASE_WAIT}
-              </Text>
-            </Flex>
-          </Card>
-        </Flex>
+        <Column center fillWidth padding="xl" gap="xl" style={{ minHeight: "65vh" }}>
+          <Column background="surface" border radius="l" padding="xl" gap="l" horizontal="center">
+            <Spinner size="l" />
+            <Heading variant="display-strong-l">{SPOTIFY_UI.AUTH_LOADING}</Heading>
+            <Text variant="body-default-l" onBackground="neutral-weak">
+              {SPOTIFY_UI.AUTH_PLEASE_WAIT}
+            </Text>
+          </Column>
+        </Column>
       }
     >
       <SpotifyAuthPageContent />

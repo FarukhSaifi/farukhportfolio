@@ -6,6 +6,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit",
+    "biome-lint": "biome lint src/ next.config.mjs eslint.config.mjs",
     "biome-write": "npx @biomejs/biome format --write ."
   },
   "dependencies": {
@@ -21,7 +22,6 @@
     "gray-matter": "^4.0.3",
     "html-react-parser": "^6.1.8",
     "jose": "^6.2.12",
-    "lint-staged": "^17.6.0",
     "mermaid": "^12.2.0",
     "mongodb": "^7.7.0",
     "next": "^16.4.0",
@@ -41,7 +41,7 @@
     "sharp": "^0.35.5"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.15",
+    "@biomejs/biome": "^2.6.9",
     "@types/node": "^26.6.4",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

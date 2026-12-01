@@ -63,6 +63,7 @@ async function appleMusicGet(path: string, developerToken: string, userToken: st
       [APPLE_MUSIC_CONFIG.HEADERS.AUTHORIZATION]: `${APPLE_MUSIC_CONFIG.DEFAULT_TOKEN_TYPE} ${developerToken}`,
       [APPLE_MUSIC_CONFIG.HEADERS.MUSIC_USER_TOKEN]: userToken,
     },
+    signal: AbortSignal.timeout(8000),
   });
 }
 
@@ -138,6 +139,12 @@ export async function validateAppleMusicUserToken(userToken: string): Promise<bo
   }
 }
 
+function safeIsoTimestamp(value: string | Date | undefined | null): string {
+  if (!value) return new Date().toISOString();
+  const parsed = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
+}
+
 /**
  * Public metadata payload for visitors.
  * Approximation via recently played (+ last-played fallback). Never includes tokens.
@@ -145,16 +152,27 @@ export async function validateAppleMusicUserToken(userToken: string): Promise<bo
 export async function getPublicAppleMusicNowPlayingPayload(): Promise<PublicNowPlayingPayload> {
   const tokenResult = await databaseService.getAppleMusicToken();
   const userToken = tokenResult.data?.access_token;
+  const existingLast = await databaseService.getMusicLastPlayed(DATABASE_CONFIG.MUSIC_SERVICES.APPLE_MUSIC);
 
   if (userToken) {
     try {
       const developerToken = await createAppleMusicDeveloperToken();
       const recent = await fetchRecentlyPlayedTrack(developerToken, userToken);
       if (recent) {
-        await databaseService.saveMusicLastPlayed(DATABASE_CONFIG.MUSIC_SERVICES.APPLE_MUSIC, {
-          ...recent,
-          externalId: recent.trackId,
-        });
+        const isSameTrack =
+          existingLast &&
+          (existingLast.externalId === recent.trackId ||
+            (existingLast.title === recent.title && existingLast.artist === recent.artist));
+
+        const preservedPlayedAt = isSameTrack ? existingLast.playedAt : new Date();
+        if (!isSameTrack) {
+          await databaseService.saveMusicLastPlayed(DATABASE_CONFIG.MUSIC_SERVICES.APPLE_MUSIC, {
+            ...recent,
+            externalId: recent.trackId,
+            playedAt: preservedPlayedAt,
+          });
+        }
+        const timestamp = safeIsoTimestamp(preservedPlayedAt);
         return {
           // Official API cannot confirm live playback — treat as recent/last-played
           isPlaying: false,
@@ -166,7 +184,8 @@ export async function getPublicAppleMusicNowPlayingPayload(): Promise<PublicNowP
             imageUrl: recent.imageUrl,
             songUrl: recent.songUrl,
           },
-          timestamp: new Date().toISOString(),
+          playedAt: timestamp,
+          timestamp,
         };
       }
     } catch (error) {
@@ -174,19 +193,20 @@ export async function getPublicAppleMusicNowPlayingPayload(): Promise<PublicNowP
     }
   }
 
-  const last = await databaseService.getMusicLastPlayed(DATABASE_CONFIG.MUSIC_SERVICES.APPLE_MUSIC);
-  if (last) {
+  if (existingLast) {
+    const timestamp = safeIsoTimestamp(existingLast.playedAt);
     return {
       isPlaying: false,
       isLastPlayed: true,
       track: {
-        title: last.title,
-        artist: last.artist,
-        album: last.album,
-        imageUrl: last.imageUrl,
-        songUrl: last.songUrl,
+        title: existingLast.title,
+        artist: existingLast.artist,
+        album: existingLast.album,
+        imageUrl: existingLast.imageUrl,
+        songUrl: existingLast.songUrl,
       },
-      timestamp: last.playedAt instanceof Date ? last.playedAt.toISOString() : new Date(last.playedAt).toISOString(),
+      playedAt: timestamp,
+      timestamp,
     };
   }
 

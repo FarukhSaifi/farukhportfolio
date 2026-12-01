@@ -1,4 +1,6 @@
+import { verifySameOriginRequest } from "@/lib/admin-session";
 import {
+  AUTH_CONFIG,
   DATABASE_CONFIG,
   ERROR_MESSAGES,
   HTTP_METHODS,
@@ -10,7 +12,7 @@ import {
   ROUTES,
 } from "@/lib/constants";
 import type { MusicOAuthLifecycleConfig } from "@/lib/interfaces";
-import { ApiUtils } from "@/lib/server-utils";
+import { ApiUtils, EnvironmentUtils } from "@/utils/server-utils";
 import { requireAdminSession } from "@/lib/spotify-admin-auth";
 import { stringifySetCookie } from "cookie";
 import type { NextApiRequest, NextApiResponse } from "next";
@@ -20,12 +22,18 @@ function clearPkceCookies(res: NextApiResponse, config: MusicOAuthLifecycleConfi
     stringifySetCookie({
       name: config.pkceCookie,
       value: "",
+      httpOnly: true,
+      secure: AUTH_CONFIG.SECURE_COOKIE,
+      sameSite: config.cookieSameSite,
       path: config.cookiePath,
       maxAge: 0,
     }),
     stringifySetCookie({
       name: config.pkceStateCookie,
       value: "",
+      httpOnly: true,
+      secure: AUTH_CONFIG.SECURE_COOKIE,
+      sameSite: config.cookieSameSite,
       path: config.cookiePath,
       maxAge: 0,
     }),
@@ -34,7 +42,8 @@ function clearPkceCookies(res: NextApiResponse, config: MusicOAuthLifecycleConfi
 
 /** Admin-only OAuth authorize redirect + PKCE cookies */
 export function createAuthHandler(config: MusicOAuthLifecycleConfig) {
-  return function handler(req: NextApiRequest, res: NextApiResponse) {
+  return async function handler(req: NextApiRequest, res: NextApiResponse) {
+    res.setHeader("Cache-Control", "no-store");
     if (req.method !== HTTP_METHODS.GET) {
       res
         .status(HTTP_STATUS.METHOD_NOT_ALLOWED)
@@ -43,13 +52,13 @@ export function createAuthHandler(config: MusicOAuthLifecycleConfig) {
     }
 
     try {
-      if (!requireAdminSession(req)) {
+      if (!(await requireAdminSession(req))) {
         res.redirect(HTTP_STATUS.FOUND, ROUTES.ADMIN);
         return;
       }
 
       const clientId = config.getClientId();
-      const redirectUri = config.getRedirectUri();
+      const redirectUri = EnvironmentUtils.requireHttpsRedirectUri(config.getRedirectUri());
 
       if (config.localhostHost && config.loopbackHost) {
         const hostHeader = req.headers.host ?? "";
@@ -69,10 +78,9 @@ export function createAuthHandler(config: MusicOAuthLifecycleConfig) {
       }
 
       const { verifier, challenge, state } = config.generatePkce();
-      const isSecure = redirectUri.startsWith(NETWORK.HTTPS_PREFIX);
       const cookieOptions = {
         httpOnly: true,
-        secure: isSecure,
+        secure: AUTH_CONFIG.SECURE_COOKIE,
         sameSite: config.cookieSameSite,
         path: config.cookiePath,
         maxAge: config.pkceCookieMaxAge,
@@ -100,10 +108,9 @@ export function createAuthHandler(config: MusicOAuthLifecycleConfig) {
       res.redirect(authUrl.toString());
     } catch (error: unknown) {
       console.error(LOG_MESSAGES.OAUTH_LIFECYCLE.authError(config.serviceName), error);
-      const errorResponse = ApiUtils.handleApiError(error);
       res
         .status(HTTP_STATUS.INTERNAL_SERVER_ERROR)
-        .json(ApiUtils.createErrorResponse(errorResponse.message, HTTP_STATUS.INTERNAL_SERVER_ERROR));
+        .json(ApiUtils.createErrorResponse(ERROR_MESSAGES.GENERAL.UNKNOWN_ERROR, HTTP_STATUS.INTERNAL_SERVER_ERROR));
     }
   };
 }
@@ -111,14 +118,22 @@ export function createAuthHandler(config: MusicOAuthLifecycleConfig) {
 /** Admin-only code + PKCE exchange; never returns tokens */
 export function createExchangeCodeHandler(config: MusicOAuthLifecycleConfig) {
   return async function handler(req: NextApiRequest, res: NextApiResponse) {
+    res.setHeader("Cache-Control", "no-store");
     if (req.method !== HTTP_METHODS.POST) {
       return res
         .status(HTTP_STATUS.METHOD_NOT_ALLOWED)
         .json(ApiUtils.createErrorResponse(config.errors.methodNotAllowed, HTTP_STATUS.METHOD_NOT_ALLOWED));
     }
 
+    if (!verifySameOriginRequest(req.headers.origin, req.headers.host)) {
+      clearPkceCookies(res, config);
+      return res
+        .status(HTTP_STATUS.FORBIDDEN)
+        .json(ApiUtils.createErrorResponse(ERROR_MESSAGES.GENERAL.CSRF_ORIGIN_MISMATCH, HTTP_STATUS.FORBIDDEN));
+    }
+
     try {
-      if (!requireAdminSession(req)) {
+      if (!(await requireAdminSession(req))) {
         clearPkceCookies(res, config);
         return res
           .status(HTTP_STATUS.UNAUTHORIZED)
@@ -126,7 +141,7 @@ export function createExchangeCodeHandler(config: MusicOAuthLifecycleConfig) {
       }
 
       const { code, state } = req.body ?? {};
-      if (!code || typeof code !== "string") {
+      if (typeof code !== "string" || !code.trim()) {
         return res
           .status(HTTP_STATUS.BAD_REQUEST)
           .json(ApiUtils.createErrorResponse(config.errors.authCodeRequired, HTTP_STATUS.BAD_REQUEST));
@@ -156,7 +171,7 @@ export function createExchangeCodeHandler(config: MusicOAuthLifecycleConfig) {
 
       const clientId = config.getClientId();
       const clientSecret = config.getClientSecret();
-      const redirectUri = config.getRedirectUri();
+      const redirectUri = EnvironmentUtils.requireHttpsRedirectUri(config.getRedirectUri());
 
       const body = new URLSearchParams({
         grant_type: config.grantTypeAuthorizationCode,
@@ -226,6 +241,8 @@ export function createExchangeCodeHandler(config: MusicOAuthLifecycleConfig) {
         saveResult = await config.saveToken(tokenPayload);
       }
 
+      clearPkceCookies(res, config);
+
       if (!saveResult.success) {
         return res
           .status(HTTP_STATUS.INTERNAL_SERVER_ERROR)
@@ -237,16 +254,14 @@ export function createExchangeCodeHandler(config: MusicOAuthLifecycleConfig) {
           );
       }
 
-      clearPkceCookies(res, config);
       return res
         .status(HTTP_STATUS.OK)
         .json(ApiUtils.createSuccessResponse({ isConnected: true }, config.success.connected));
     } catch (error: unknown) {
       console.error(LOG_MESSAGES.OAUTH_LIFECYCLE.tokenExchangeError(config.serviceName), error);
-      const errorResponse = ApiUtils.handleApiError(error);
       return res
         .status(HTTP_STATUS.INTERNAL_SERVER_ERROR)
-        .json(ApiUtils.createErrorResponse(errorResponse.message, HTTP_STATUS.INTERNAL_SERVER_ERROR));
+        .json(ApiUtils.createErrorResponse(config.errors.exchangeFailed, HTTP_STATUS.INTERNAL_SERVER_ERROR));
     }
   };
 }
@@ -254,6 +269,7 @@ export function createExchangeCodeHandler(config: MusicOAuthLifecycleConfig) {
 /** Public connection status only — never returns secrets */
 export function createGetTokenHandler(config: MusicOAuthLifecycleConfig) {
   return async function handler(req: NextApiRequest, res: NextApiResponse) {
+    res.setHeader("Cache-Control", "no-store");
     if (req.method !== HTTP_METHODS.GET) {
       return res
         .status(HTTP_STATUS.METHOD_NOT_ALLOWED)
@@ -277,10 +293,9 @@ export function createGetTokenHandler(config: MusicOAuthLifecycleConfig) {
           .status(HTTP_STATUS.SERVICE_UNAVAILABLE)
           .json(ApiUtils.createErrorResponse(ERROR_MESSAGES.DATABASE.FETCH_FAILED, HTTP_STATUS.SERVICE_UNAVAILABLE));
       }
-      const errorResponse = ApiUtils.handleApiError(error);
       return res
         .status(HTTP_STATUS.INTERNAL_SERVER_ERROR)
-        .json(ApiUtils.createErrorResponse(errorResponse.message, HTTP_STATUS.INTERNAL_SERVER_ERROR));
+        .json(ApiUtils.createErrorResponse(ERROR_MESSAGES.DATABASE.FETCH_FAILED, HTTP_STATUS.INTERNAL_SERVER_ERROR));
     }
   };
 }
@@ -288,14 +303,21 @@ export function createGetTokenHandler(config: MusicOAuthLifecycleConfig) {
 /** Admin-only refresh from stored refresh_token */
 export function createRefreshTokenHandler(config: MusicOAuthLifecycleConfig) {
   return async function handler(req: NextApiRequest, res: NextApiResponse) {
+    res.setHeader("Cache-Control", "no-store");
     if (req.method !== HTTP_METHODS.POST) {
       return res
         .status(HTTP_STATUS.METHOD_NOT_ALLOWED)
         .json(ApiUtils.createErrorResponse(config.errors.methodNotAllowed, HTTP_STATUS.METHOD_NOT_ALLOWED));
     }
 
+    if (!verifySameOriginRequest(req.headers.origin, req.headers.host)) {
+      return res
+        .status(HTTP_STATUS.FORBIDDEN)
+        .json(ApiUtils.createErrorResponse(ERROR_MESSAGES.GENERAL.CSRF_ORIGIN_MISMATCH, HTTP_STATUS.FORBIDDEN));
+    }
+
     try {
-      if (!requireAdminSession(req)) {
+      if (!(await requireAdminSession(req))) {
         return res
           .status(HTTP_STATUS.UNAUTHORIZED)
           .json(ApiUtils.createErrorResponse(config.errors.adminRequiredShort, HTTP_STATUS.UNAUTHORIZED));
@@ -327,10 +349,9 @@ export function createRefreshTokenHandler(config: MusicOAuthLifecycleConfig) {
         .json(ApiUtils.createSuccessResponse({ refreshed: true }, config.success.refreshed));
     } catch (error: unknown) {
       console.error(LOG_MESSAGES.OAUTH_LIFECYCLE.refreshError(config.serviceName), error);
-      const errorResponse = ApiUtils.handleApiError(error);
       return res
         .status(HTTP_STATUS.INTERNAL_SERVER_ERROR)
-        .json(ApiUtils.createErrorResponse(errorResponse.message, HTTP_STATUS.INTERNAL_SERVER_ERROR));
+        .json(ApiUtils.createErrorResponse(config.errors.refreshFailed, HTTP_STATUS.INTERNAL_SERVER_ERROR));
     }
   };
 }
@@ -338,6 +359,7 @@ export function createRefreshTokenHandler(config: MusicOAuthLifecycleConfig) {
 /** Admin-only disconnect (DELETE) */
 export function createDisconnectHandler(config: MusicOAuthLifecycleConfig) {
   return async function handler(req: NextApiRequest, res: NextApiResponse) {
+    res.setHeader("Cache-Control", "no-store");
     if (req.method === HTTP_METHODS.POST && config.rejectPostDisconnectMessage) {
       return res
         .status(HTTP_STATUS.METHOD_NOT_ALLOWED)
@@ -350,8 +372,14 @@ export function createDisconnectHandler(config: MusicOAuthLifecycleConfig) {
         .json(ApiUtils.createErrorResponse(config.errors.methodNotAllowed, HTTP_STATUS.METHOD_NOT_ALLOWED));
     }
 
+    if (!verifySameOriginRequest(req.headers.origin, req.headers.host)) {
+      return res
+        .status(HTTP_STATUS.FORBIDDEN)
+        .json(ApiUtils.createErrorResponse(ERROR_MESSAGES.GENERAL.CSRF_ORIGIN_MISMATCH, HTTP_STATUS.FORBIDDEN));
+    }
+
     try {
-      if (!requireAdminSession(req)) {
+      if (!(await requireAdminSession(req))) {
         return res
           .status(HTTP_STATUS.UNAUTHORIZED)
           .json(ApiUtils.createErrorResponse(config.errors.adminRequiredShort, HTTP_STATUS.UNAUTHORIZED));
@@ -374,10 +402,9 @@ export function createDisconnectHandler(config: MusicOAuthLifecycleConfig) {
         .json(ApiUtils.createSuccessResponse({ isConnected: false }, config.success.disconnected));
     } catch (error: unknown) {
       console.error(LOG_MESSAGES.OAUTH_LIFECYCLE.disconnectError(config.serviceName), error);
-      const apiError = ApiUtils.handleApiError(error);
       return res
         .status(HTTP_STATUS.INTERNAL_SERVER_ERROR)
-        .json(ApiUtils.createErrorResponse(apiError.message, HTTP_STATUS.INTERNAL_SERVER_ERROR));
+        .json(ApiUtils.createErrorResponse(config.errors.disconnectFailed, HTTP_STATUS.INTERNAL_SERVER_ERROR));
     }
   };
 }

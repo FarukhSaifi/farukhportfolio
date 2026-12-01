@@ -1,12 +1,8 @@
 import { ProjectCard } from "@/components";
 import { MDX_CONTENT_PATHS, ROUTES } from "@/lib/constants";
+import type { ProjectsProps } from "@/lib/interfaces";
 import { getPosts } from "@/lib/mdx";
 import { Grid } from "@once-ui-system/core";
-
-interface ProjectsProps {
-  range?: [number, number?];
-  exclude?: string[];
-}
 
 export function Projects({ range, exclude }: ProjectsProps) {
   let allProjects = getPosts(MDX_CONTENT_PATHS.WORK);
@@ -16,25 +12,14 @@ export function Projects({ range, exclude }: ProjectsProps) {
     allProjects = allProjects.filter((post) => !exclude.includes(post.slug));
   }
 
-  const sortedProjects = allProjects.sort((a, b) => {
+  const sortedProjects = [...allProjects].sort((a, b) => {
     return new Date(b.metadata.publishedAt).getTime() - new Date(a.metadata.publishedAt).getTime();
   });
 
-  const displayedProjects = range
-    ? sortedProjects.slice(range[0] - 1, range[1] ?? sortedProjects.length)
-    : sortedProjects;
+  const displayedProjects = range ? sortedProjects.slice(range[0] - 1, range[1] ?? sortedProjects.length) : sortedProjects;
 
   return (
-    <Grid
-      columns="4"
-      l={{ columns: 3 }}
-      m={{ columns: 2 }}
-      s={{ columns: 1 }}
-      fillWidth
-      gap="24"
-      marginBottom="40"
-      paddingX="l"
-    >
+    <Grid columns="4" l={{ columns: 3 }} m={{ columns: 2 }} s={{ columns: 1 }} fillWidth gap="24" marginBottom="40" paddingX="l">
       {displayedProjects.map((post, index) => (
         <ProjectCard
           index={index}

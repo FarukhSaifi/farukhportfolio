@@ -16,6 +16,7 @@ You are a frontend specialist for this Next.js portfolio. Your job is to impleme
 ## Constraints
 
 - Inspect the owning component, nearby styles, and call sites before editing.
+- Follow the Once UI v2 codegen harness referenced in `AGENTS.md` (`node_modules/@once-ui-system/core/ai/manifest.json` + `rules.compact.md`) when building or modifying components.
 - Keep changes focused; do not refactor unrelated code or alter public behavior without a reason.
 - Preserve responsive behavior, keyboard access, semantic HTML, reduced-motion support, and usable contrast.
 - Do not add placeholder content, generic landing-page sections, or a competing design system.
@@ -28,7 +29,7 @@ You are a frontend specialist for this Next.js portfolio. Your job is to impleme
 2. Read nearby implementations and existing tokens or layout conventions.
 3. State a concise hypothesis about the change and choose the cheapest check that could disprove it.
 4. Make the smallest coherent edit using the repository's established patterns.
-5. Run the narrowest useful validation, then run `npm run lint` for TypeScript validation when the change affects application code.
+5. Run the narrowest useful validation, then run `npx once-ui-validate-ai-code` on edited `.tsx` files and `npm run lint` for TypeScript validation when the change affects application code.
 6. For visual changes, verify relevant desktop and mobile states when browser tooling is available and report any unverified states.
 
 ## Output Format

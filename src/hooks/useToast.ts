@@ -1,4 +1,5 @@
-import { Toast, toastService } from "@/lib/toast";
+import type { Toast } from "@/lib/interfaces";
+import { toastService } from "@/lib/toast";
 import { useCallback } from "react";
 
 /**

@@ -32,7 +32,7 @@ const routes: RoutesConfig = {
 const display: DisplayConfig = {
   location: false,
   time: false,
-  themeSwitcher: false,
+  themeSwitcher: true,
 };
 
 // Password protection — admin + music OAuth callback/auth pages.
@@ -193,7 +193,7 @@ const mailchimp: MailchimpConfig = {
 
 // default schema data — pulls from content.tsx so there's one source of truth
 const schema: SchemaConfig = {
-  logo: "/images/favicon.ico",
+  logo: person.avatar,
   type: "Person",
   name: person.name,
   description: home.description,
@@ -205,6 +205,8 @@ const sameAs: SameAsConfig = {
   threads: social.find((s) => s.name === "Threads")?.link ?? "",
   linkedin: social.find((s) => s.name === "LinkedIn")?.link ?? "",
   discord: social.find((s) => s.name === "Discord")?.link ?? "",
+  github: social.find((s) => s.name === "GitHub")?.link ?? "",
+  instagram: social.find((s) => s.name === "Instagram")?.link ?? "",
 };
 
 // social sharing configuration for blog posts

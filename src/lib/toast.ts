@@ -1,24 +1,5 @@
+import type { Toast } from "@/lib/interfaces";
 import { UI_CONFIG } from "./constants";
-
-/**
- * Toast notification types
- */
-export type ToastType = "success" | "error" | "warning" | "info";
-
-/**
- * Toast notification interface
- */
-export interface Toast {
-  id: string;
-  type: ToastType;
-  title: string;
-  message?: string;
-  duration?: number;
-  action?: {
-    label: string;
-    onClick: () => void;
-  };
-}
 
 /**
  * Toast Service
@@ -49,7 +30,9 @@ class ToastService {
    * @private
    */
   private notify() {
-    this.listeners.forEach((listener) => listener([...this.toasts]));
+    this.listeners.forEach((listener) => {
+      listener([...this.toasts]);
+    });
   }
 
   /**
